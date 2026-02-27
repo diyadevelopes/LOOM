@@ -1,0 +1,13 @@
+{
+    "pipelines_generated": [
+        "standard",
+        "minmax",
+        "robust"
+    ],
+    "common_steps": [
+        "imputation",
+        "encoding",
+        "scaling",
+        "transformation"
+    ]
+}

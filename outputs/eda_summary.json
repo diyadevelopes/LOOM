@@ -1,0 +1,61 @@
+{
+    "dataset_shape": [
+        891,
+        12
+    ],
+    "target_column": "Survived",
+    "task_type": "classification",
+    "numerical_columns": [
+        "Pclass",
+        "Age",
+        "SibSp",
+        "Parch",
+        "Fare"
+    ],
+    "categorical_columns": [
+        "Sex",
+        "Cabin",
+        "Embarked"
+    ],
+    "missing_percentage": {
+        "Pclass": 0.0,
+        "Sex": 0.0,
+        "Age": 19.87,
+        "SibSp": 0.0,
+        "Parch": 0.0,
+        "Fare": 0.0,
+        "Cabin": 77.1,
+        "Embarked": 0.22
+    },
+    "high_missing_columns": [
+        "Cabin"
+    ],
+    "moderate_missing_columns": [
+        "Age"
+    ],
+    "categorical_cardinality": {
+        "Sex": 2,
+        "Cabin": 147,
+        "Embarked": 3
+    },
+    "high_cardinality_columns": [
+        "Cabin"
+    ],
+    "skewness": {
+        "Pclass": -0.629,
+        "Age": 0.388,
+        "SibSp": 3.689,
+        "Parch": 2.744,
+        "Fare": 4.779
+    },
+    "high_skew_columns": [
+        "SibSp",
+        "Parch",
+        "Fare"
+    ],
+    "correlated_pairs": [],
+    "target_distribution": {
+        "0": 0.62,
+        "1": 0.38
+    }
+}

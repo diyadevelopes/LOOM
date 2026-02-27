@@ -1,0 +1,45 @@
+{
+    "imputation": {
+        "Age": "median",
+        "Embarked": "most_frequent"
+    },
+    "encoding": {
+        "Sex": "onehot",
+        "Cabin": "target",
+        "Embarked": "onehot"
+    },
+    "transformation": [
+        {
+            "column": "SibSp",
+            "method": "power"
+        },
+        {
+            "column": "Parch",
+            "method": "power"
+        },
+        {
+            "column": "Fare",
+            "method": "power"
+        },
+        {
+            "column": "SibSp",
+            "method": "power"
+        },
+        {
+            "column": "Parch",
+            "method": "power"
+        },
+        {
+            "column": "Fare",
+            "method": "power"
+        }
+    ],
+    "scaling": [
+        "standard",
+        "minmax",
+        "robust"
+    ],
+    "drop_columns": [
+        "Cabin"
+    ]
+}

@@ -1,0 +1,4 @@
+pipeline,accuracy,f1_score
+minmax,0.8101,0.7344
+standard,0.7877,0.7077
+robust,0.7877,0.7077
