@@ -1,63 +1,36 @@
 function PreprocessingPlan({ plan }) {
   if (!plan) return null;
 
-  const cardStyle = {
-    background: "rgba(255,255,255,0.05)",
-    padding: "24px",
-    borderRadius: "14px",
-    marginTop: "30px",
-    border: "1px solid rgba(255,255,255,0.08)",
-    backdropFilter: "blur(6px)"
-  };
-
-  const listStyle = {
-    marginTop: "10px",
-    paddingLeft: "18px",
-    lineHeight: "1.7"
-  };
-
-  const sectionTitle = {
-    marginBottom: "10px"
-  };
-
   return (
-    <div style={{ marginTop: "60px" }}>
-      <h2 style={{ marginBottom: "20px" }}>
-        Auto-Generated Preprocessing Strategy
-      </h2>
+    <section className="section">
+      <h2>Preprocessing strategy</h2>
+      <p style={{ marginTop: "-0.25rem", marginBottom: "1rem" }}>
+        Auto-generated steps you can align with your pipeline.
+      </p>
 
-      {/* ===================== */}
-      {/* Drop Columns */}
-      {/* ===================== */}
-
-      <div style={cardStyle}>
-        <h3 style={sectionTitle}>Drop Columns</h3>
-
+      <div className="card">
+        <h3 className="card__title">Drop columns</h3>
         {Object.keys(plan.drop_columns).length > 0 ? (
-          <ul style={listStyle}>
+          <ul className="insight-list">
             {Object.entries(plan.drop_columns).map(([col, info]) => (
               <li key={col}>
-                <strong>{col}</strong> → {info.reason}
+                <strong style={{ color: "var(--text)" }}>{col}</strong> — {info.reason}
               </li>
             ))}
           </ul>
         ) : (
-          <p>No columns need to be dropped.</p>
+          <p>No columns marked for dropping.</p>
         )}
       </div>
 
-      {/* ===================== */}
-      {/* Missing Value Handling */}
-      {/* ===================== */}
-
-      <div style={cardStyle}>
-        <h3 style={sectionTitle}>Missing Value Imputation</h3>
-
+      <div className="card">
+        <h3 className="card__title">Missing value imputation</h3>
         {Object.keys(plan.imputation).length > 0 ? (
-          <ul style={listStyle}>
+          <ul className="insight-list">
             {Object.entries(plan.imputation).map(([col, info]) => (
               <li key={col}>
-                <strong>{col}</strong> → {info.method} ({info.reason})
+                <strong style={{ color: "var(--text)" }}>{col}</strong> — {info.method}{" "}
+                <span style={{ color: "var(--text-dim)" }}>({info.reason})</span>
               </li>
             ))}
           </ul>
@@ -66,18 +39,14 @@ function PreprocessingPlan({ plan }) {
         )}
       </div>
 
-      {/* ===================== */}
-      {/* Encoding */}
-      {/* ===================== */}
-
-      <div style={cardStyle}>
-        <h3 style={sectionTitle}>Categorical Encoding</h3>
-
+      <div className="card">
+        <h3 className="card__title">Categorical encoding</h3>
         {Object.keys(plan.encoding).length > 0 ? (
-          <ul style={listStyle}>
+          <ul className="insight-list">
             {Object.entries(plan.encoding).map(([col, info]) => (
               <li key={col}>
-                <strong>{col}</strong> → {info.method} ({info.reason})
+                <strong style={{ color: "var(--text)" }}>{col}</strong> — {info.method}{" "}
+                <span style={{ color: "var(--text-dim)" }}>({info.reason})</span>
               </li>
             ))}
           </ul>
@@ -86,56 +55,46 @@ function PreprocessingPlan({ plan }) {
         )}
       </div>
 
-      {/* ===================== */}
-      {/* Scaling */}
-      {/* ===================== */}
-
       {plan.scaling && (
-        <div style={cardStyle}>
-          <h3 style={sectionTitle}>Feature Scaling</h3>
-
-          <ul style={listStyle}>
+        <div className="card">
+          <h3 className="card__title">Feature scaling</h3>
+          <ul className="insight-list">
             <li>
-              <strong>{plan.scaling.method}</strong> → {plan.scaling.reason}
+              <strong style={{ color: "var(--text)" }}>{plan.scaling.method}</strong> —{" "}
+              {plan.scaling.reason}
             </li>
           </ul>
         </div>
       )}
-
-      {/* ===================== */}
-      {/* Feature Selection */}
-      {/* ===================== */}
 
       {plan.feature_selection && (
-        <div style={cardStyle}>
-          <h3 style={sectionTitle}>Feature Selection</h3>
-
-          <ul style={listStyle}>
+        <div className="card">
+          <h3 className="card__title">Feature selection</h3>
+          <ul className="insight-list">
             <li>
-              <strong>{plan.feature_selection.method}</strong> →{" "}
-              {plan.feature_selection.reason}
+              <strong style={{ color: "var(--text)" }}>
+                {plan.feature_selection.method}
+              </strong>{" "}
+              — {plan.feature_selection.reason}
             </li>
           </ul>
         </div>
       )}
-
-      {/* ===================== */}
-      {/* Outlier Handling */}
-      {/* ===================== */}
 
       {plan.outlier_handling && (
-        <div style={cardStyle}>
-          <h3 style={sectionTitle}>Outlier Handling</h3>
-
-          <ul style={listStyle}>
+        <div className="card">
+          <h3 className="card__title">Outlier handling</h3>
+          <ul className="insight-list">
             <li>
-              <strong>{plan.outlier_handling.method}</strong> →{" "}
-              {plan.outlier_handling.reason}
+              <strong style={{ color: "var(--text)" }}>
+                {plan.outlier_handling.method}
+              </strong>{" "}
+              — {plan.outlier_handling.reason}
             </li>
           </ul>
         </div>
       )}
-    </div>
+    </section>
   );
 }
 

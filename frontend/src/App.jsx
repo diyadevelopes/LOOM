@@ -6,7 +6,6 @@ import PreprocessingPlan from "./components/PreprocessingPlan";
 import Dashboard from "./components/Dashboard";
 
 function App() {
-
   const [file, setFile] = useState(null);
   const [datasetDecision, setDatasetDecision] = useState(null);
   const [edaSummary, setEdaSummary] = useState(null);
@@ -15,100 +14,63 @@ function App() {
   const [insights, setInsights] = useState(null);
   const [datasetQuality, setDatasetQuality] = useState(null);
 
-  const containerStyle = {
-    minHeight: "100vh",
-    padding: "60px 80px",
-    background: "linear-gradient(135deg, #0f172a, #111827)",
-    color: "white",
-    fontFamily: "system-ui"
-  };
-
-  const gridStyle = {
-    display: "grid",
-    gridTemplateColumns: "1fr 1fr",
-    gap: "30px",
-    marginTop: "40px"
-  };
-
-  const cardStyle = {
-    background: "rgba(255,255,255,0.05)",
-    padding: "20px",
-    borderRadius: "12px",
-    border: "1px solid rgba(255,255,255,0.08)"
-  };
-
   if (charts) {
     return <Dashboard charts={charts} setCharts={setCharts} />;
   }
 
   return (
-    <div style={containerStyle}>
+    <div className="app">
+      <div className="app__inner">
+        <header className="app__header">
+          <h1 className="app__title">TADAA</h1>
+          <p className="app__subtitle">
+            Upload a dataset, review model suggestions, and explore EDA with a
+            clear path from raw data to decisions.
+          </p>
+        </header>
 
-      <h1 style={{fontSize:"36px", marginBottom:"20px"}}>
-        TADAA — Data to Decisions
-      </h1>
+        <UploadSection setFile={setFile} setDatasetDecision={setDatasetDecision} />
 
-      {/* Upload + Decision */}
-      <UploadSection
-        setFile={setFile}
-        setDatasetDecision={setDatasetDecision}
-      />
+        <DecisionPanel
+          file={file}
+          datasetDecision={datasetDecision}
+          setEdaSummary={setEdaSummary}
+          setPreprocessingPlan={setPreprocessingPlan}
+          setCharts={setCharts}
+          setInsights={setInsights}
+          setDatasetQuality={setDatasetQuality}
+        />
 
-      <DecisionPanel
-        file={file}
-        datasetDecision={datasetDecision}
-        setEdaSummary={setEdaSummary}
-        setPreprocessingPlan={setPreprocessingPlan}
-        setCharts={setCharts}
-        setInsights={setInsights}
-        setDatasetQuality={setDatasetQuality}
-      />
+        <div className="app__grid">
+          <div>
+            {edaSummary && <EDADashboard edaSummary={edaSummary} />}
+            {preprocessingPlan && <PreprocessingPlan plan={preprocessingPlan} />}
+          </div>
 
-      {/* GRID DASHBOARD */}
-      <div style={gridStyle}>
+          <div>
+            {datasetQuality && (
+              <div className="card section">
+                <h3 className="card__title">Dataset quality score</h3>
+                <p className="metric-value">
+                  {datasetQuality.quality_score}
+                  <span className="metric-suffix"> / 100</span>
+                </p>
+              </div>
+            )}
 
-        {/* LEFT COLUMN */}
-
-        <div>
-
-          {edaSummary && (
-            <EDADashboard edaSummary={edaSummary} />
-          )}
-
-          {preprocessingPlan && (
-            <PreprocessingPlan plan={preprocessingPlan} />
-          )}
-
+            {insights && (
+              <div className="card section">
+                <h3 className="card__title">Dataset insights</h3>
+                <ul className="insight-list">
+                  {insights.map((insight, i) => (
+                    <li key={i}>{insight}</li>
+                  ))}
+                </ul>
+              </div>
+            )}
+          </div>
         </div>
-
-        {/* RIGHT COLUMN */}
-
-        <div>
-
-          {datasetQuality && (
-            <div style={cardStyle}>
-              <h3>Dataset Quality Score</h3>
-              <h1 style={{fontSize:"48px", marginTop:"10px"}}>
-                {datasetQuality.quality_score} / 100
-              </h1>
-            </div>
-          )}
-
-          {insights && (
-            <div style={{...cardStyle, marginTop:"20px"}}>
-              <h3>Dataset Insights</h3>
-              <ul>
-                {insights.map((insight, i) => (
-                  <li key={i}>{insight}</li>
-                ))}
-              </ul>
-            </div>
-          )}
-
-        </div>
-
       </div>
-
     </div>
   );
 }

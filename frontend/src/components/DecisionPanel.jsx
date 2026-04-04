@@ -8,9 +8,8 @@ function DecisionPanel({
   setPreprocessingPlan,
   setCharts,
   setInsights,
-  setDatasetQuality
+  setDatasetQuality,
 }) {
-
   const [target, setTarget] = useState("");
   const [task, setTask] = useState("");
   const [model, setModel] = useState("");
@@ -19,6 +18,8 @@ function DecisionPanel({
   const [modelReasons, setModelReasons] = useState([]);
   const [secondaryModel, setSecondaryModel] = useState("");
   const [loading, setLoading] = useState(false);
+  const [vizLoading, setVizLoading] = useState(false);
+  const [error, setError] = useState(null);
 
   useEffect(() => {
     if (datasetDecision) {
@@ -27,15 +28,15 @@ function DecisionPanel({
       setModel(datasetDecision.model_family_recommendation?.primary || "");
       setSecondaryModel(datasetDecision.model_family_recommendation?.secondary || "");
       setModelReasons(datasetDecision.model_family_recommendation?.reasons || []);
-      setConfidence(datasetDecision.target_confidence || null);
+      setConfidence(datasetDecision.target_confidence ?? null);
       setReasons(datasetDecision.target_reasons || []);
+      setError(null);
     }
   }, [datasetDecision]);
 
   if (!datasetDecision) return null;
 
   const recomputeDecision = async (targetValue, taskValue) => {
-
     const formData = new FormData();
     formData.append("file", file);
     formData.append("target_col", targetValue);
@@ -56,115 +57,149 @@ function DecisionPanel({
       setModelReasons(data.model_family_recommendation.reasons || []);
     }
 
-    setConfidence(data.confidence);
-    setReasons(data.reasons || []);
+    setConfidence(data.target_confidence ?? data.confidence ?? null);
+    setReasons(data.target_reasons ?? data.reasons ?? []);
   };
 
   const handleTargetChange = async (e) => {
     const newTarget = e.target.value;
     setTarget(newTarget);
-    await recomputeDecision(newTarget, "");
+    try {
+      setError(null);
+      await recomputeDecision(newTarget, "");
+    } catch (err) {
+      console.error(err);
+      setError("Could not update target. Check the API connection.");
+    }
   };
 
   const handleTaskChange = async (e) => {
     const newTask = e.target.value;
     setTask(newTask);
-    await recomputeDecision(target, newTask);
+    try {
+      setError(null);
+      await recomputeDecision(target, newTask);
+    } catch (err) {
+      console.error(err);
+      setError("Could not update task type.");
+    }
   };
 
   const runEda = async () => {
-
     const formData = new FormData();
     formData.append("file", file);
     formData.append("target_col", target);
 
     setLoading(true);
+    setError(null);
 
-    const edaResponse = await axios.post(
-      "http://127.0.0.1:8000/run-eda",
-      formData
-    );
+    try {
+      const edaResponse = await axios.post("http://127.0.0.1:8000/run-eda", formData);
 
-    setEdaSummary(edaResponse.data.eda_summary);
-    setInsights(edaResponse.data.insights);
-    setDatasetQuality(edaResponse.data.dataset_quality);
+      setEdaSummary(edaResponse.data.eda_summary);
+      setInsights(edaResponse.data.insights);
+      setDatasetQuality(edaResponse.data.dataset_quality);
 
-    formData.append("task_type", task);
-    formData.append("model_family", model);
+      formData.append("task_type", task);
+      formData.append("model_family", model);
 
-    const planResponse = await axios.post(
-      "http://127.0.0.1:8000/generate-preprocessing-plan",
-      formData
-    );
+      const planResponse = await axios.post(
+        "http://127.0.0.1:8000/generate-preprocessing-plan",
+        formData
+      );
 
-    setPreprocessingPlan(planResponse.data);
-
-    setLoading(false);
+      setPreprocessingPlan(planResponse.data);
+    } catch (err) {
+      console.error(err);
+      setError(
+        err.response?.data?.detail ||
+          "EDA or preprocessing plan failed. Verify the backend and target column."
+      );
+    } finally {
+      setLoading(false);
+    }
   };
 
   const openDashboard = async () => {
-
     const formData = new FormData();
     formData.append("file", file);
     formData.append("target_col", target);
 
-    const response = await axios.post(
-      "http://127.0.0.1:8000/generate-dashboard",
-      formData
-    );
+    setVizLoading(true);
+    setError(null);
 
-    setCharts(response.data.charts);
-  };
-
-  const cardStyle = {
-    marginTop: "20px",
-    padding: "18px",
-    borderRadius: "10px",
-    background: "#1f2937",
-    color: "white"
+    try {
+      const response = await axios.post(
+        "http://127.0.0.1:8000/generate-dashboard",
+        formData
+      );
+      setCharts(response.data.charts);
+    } catch (err) {
+      console.error(err);
+      setError(
+        err.response?.data?.detail ||
+          "Could not generate charts. Is the API running?"
+      );
+    } finally {
+      setVizLoading(false);
+    }
   };
 
   const suggestedTargets = datasetDecision.target_candidates || [];
   const allColumns = datasetDecision.dataset_summary?.columns || [];
 
   return (
-    <div style={{ marginTop: "40px" }}>
+    <section className="section">
+      <h2>Model decision</h2>
+      <p style={{ marginTop: "-0.25rem", marginBottom: "1rem" }}>
+        Adjust target and task; we keep recommendations in sync with your choices.
+      </p>
 
-      <h2>Model Decision (Human-in-the-Loop)</h2>
-
-      <label>Target Variable</label>
-      <br />
-
-      <select value={target} onChange={handleTargetChange}>
-
-        <optgroup label="AI Suggested Targets">
-          {suggestedTargets.map((col) => (
-            <option key={col} value={col}>{col}</option>
-          ))}
-        </optgroup>
-
-        {allColumns.length > 0 && (
-          <optgroup label="All Columns">
-            {allColumns
-              .filter((c) => !suggestedTargets.includes(c))
-              .map((col) => (
-                <option key={col} value={col}>{col}</option>
-              ))}
+      <div className="field">
+        <label className="label" htmlFor="target-select">
+          Target variable
+        </label>
+        <select
+          id="target-select"
+          className="select"
+          value={target}
+          onChange={handleTargetChange}
+        >
+          <optgroup label="Suggested targets">
+            {suggestedTargets.map((col) => (
+              <option key={col} value={col}>
+                {col}
+              </option>
+            ))}
           </optgroup>
-        )}
+          {allColumns.length > 0 && (
+            <optgroup label="All columns">
+              {allColumns
+                .filter((c) => !suggestedTargets.includes(c))
+                .map((col) => (
+                  <option key={col} value={col}>
+                    {col}
+                  </option>
+                ))}
+            </optgroup>
+          )}
+        </select>
+      </div>
 
-      </select>
-
-      {/* Target Explanation */}
-      {confidence && (
-        <div style={cardStyle}>
-          <strong>AI Confidence:</strong> {confidence}
-
+      {confidence != null && confidence !== "" && (
+        <div className="card">
+          <h3 className="card__title">Target rationale</h3>
+          <p>
+            <strong style={{ color: "var(--text)" }}>Confidence:</strong>{" "}
+            {confidence}
+          </p>
           {reasons.length > 0 && (
             <>
-              <p style={{marginTop:"8px"}}><strong>Why this column?</strong></p>
-              <ul>
-                {reasons.map((r,i)=>(
+              <p style={{ marginTop: "0.75rem" }}>
+                <strong style={{ color: "var(--text)" }}>Why this column?</strong>
+              </p>
+              <ul className="insight-list">
+                {reasons.map((r, i) => (
                   <li key={i}>{r}</li>
                 ))}
               </ul>
@@ -173,18 +208,22 @@ function DecisionPanel({
         </div>
       )}
 
-      {/* Model Recommendation Card */}
-      <div style={cardStyle}>
-        <h3>Model Recommendation</h3>
-
-        <p><strong>Primary:</strong> {model}</p>
-        <p><strong>Secondary:</strong> {secondaryModel}</p>
-
+      <div className="card">
+        <h3 className="card__title">Model recommendation</h3>
+        <p>
+          <strong style={{ color: "var(--text)" }}>Primary:</strong> {model || "—"}
+        </p>
+        <p>
+          <strong style={{ color: "var(--text)" }}>Secondary:</strong>{" "}
+          {secondaryModel || "—"}
+        </p>
         {modelReasons.length > 0 && (
           <>
-            <p><strong>Reason:</strong></p>
-            <ul>
-              {modelReasons.map((r,i)=>(
+            <p style={{ marginTop: "0.75rem" }}>
+              <strong style={{ color: "var(--text)" }}>Reasoning</strong>
+            </p>
+            <ul className="insight-list">
+              {modelReasons.map((r, i) => (
                 <li key={i}>{r}</li>
               ))}
             </ul>
@@ -192,29 +231,43 @@ function DecisionPanel({
         )}
       </div>
 
-      <br />
+      <div className="field">
+        <label className="label" htmlFor="task-select">
+          Task type
+        </label>
+        <select id="task-select" className="select" value={task} onChange={handleTaskChange}>
+          <option value="binary_classification">Binary classification</option>
+          <option value="multiclass_classification">Multiclass classification</option>
+          <option value="regression">Regression</option>
+          <option value="unsupervised">Unsupervised</option>
+        </select>
+      </div>
 
-      <label>Task Type</label>
-      <br />
+      {error && (
+        <div className="alert alert--error" role="alert">
+          {error}
+        </div>
+      )}
 
-      <select value={task} onChange={handleTaskChange}>
-        <option value="binary_classification">Binary Classification</option>
-        <option value="multiclass_classification">Multiclass Classification</option>
-        <option value="regression">Regression</option>
-        <option value="unsupervised">Unsupervised</option>
-      </select>
-
-      <br /><br />
-
-      <button onClick={runEda}>
-        {loading ? "Running..." : "Confirm & Run EDA"}
-      </button>
-
-      <button onClick={openDashboard}>
-        Visualize
-      </button>
-
-    </div>
+      <div className="btn-group">
+        <button
+          type="button"
+          className="btn btn--primary"
+          onClick={runEda}
+          disabled={loading || vizLoading}
+        >
+          {loading ? "Running EDA…" : "Confirm & run EDA"}
+        </button>
+        <button
+          type="button"
+          className="btn btn--ghost"
+          onClick={openDashboard}
+          disabled={loading || vizLoading}
+        >
+          {vizLoading ? "Building charts…" : "Open visualizations"}
+        </button>
+      </div>
+    </section>
   );
 }
 

@@ -1,116 +1,50 @@
-import React from "react";
+const CHART_TITLES = [
+  "Target distribution",
+  "Feature distribution",
+  "Feature vs target",
+  "Correlation heatmap",
+];
 
 function Dashboard({ charts, setCharts }) {
-
-  const chartTitles = [
-    "Target Distribution",
-    "Feature Distribution",
-    "Feature vs Target",
-    "Correlation Heatmap"
-  ];
-
-  const pageStyle = {
-    minHeight: "100vh",
-    padding: "60px 80px",
-    background: "linear-gradient(135deg, #0f172a, #111827)",
-    color: "white",
-    fontFamily: "system-ui"
-  };
-
-  const headerStyle = {
-    fontSize: "38px",
-    fontWeight: "800",
-    marginBottom: "10px"
-  };
-
-  const subtitleStyle = {
-    opacity: 0.7,
-    marginBottom: "40px"
-  };
-
-  const insightCard = {
-    background: "rgba(255,255,255,0.05)",
-    padding: "20px",
-    borderRadius: "12px",
-    border: "1px solid rgba(255,255,255,0.08)",
-    marginBottom: "40px"
-  };
-
-  const gridStyle = {
-    display: "grid",
-    gridTemplateColumns: "repeat(auto-fit, minmax(380px, 1fr))",
-    gap: "30px"
-  };
-
-  const cardStyle = {
-    background: "rgba(255,255,255,0.05)",
-    padding: "20px",
-    borderRadius: "16px",
-    border: "1px solid rgba(255,255,255,0.08)",
-    boxShadow: "0 10px 25px rgba(0,0,0,0.3)"
-  };
-
-  const titleStyle = {
-    fontSize: "18px",
-    fontWeight: "600",
-    marginBottom: "10px"
-  };
-
-  const imgStyle = {
-    width: "100%",
-    borderRadius: "10px"
-  };
-
-  const buttonStyle = {
-    marginTop: "60px",
-    padding: "12px 20px",
-    borderRadius: "10px",
-    border: "none",
-    background: "#2563eb",
-    color: "white",
-    fontWeight: "600",
-    cursor: "pointer"
-  };
-
   return (
-    <div style={pageStyle}>
+    <div className="dashboard">
+      <div className="dashboard__inner">
+        <header className="app__header" style={{ borderBottomColor: "var(--border-subtle)" }}>
+          <h1 className="app__title" style={{ fontSize: "clamp(1.5rem, 3.5vw, 2rem)" }}>
+            Visualization dashboard
+          </h1>
+          <p className="app__subtitle">
+            Distributions, relationships, and correlation structure at a glance.
+          </p>
+        </header>
 
-      <div style={headerStyle}>Dataset Visualization Dashboard</div>
+        <p className="dashboard__intro">
+          These charts summarize patterns in your uploaded dataset. Use them alongside the EDA
+          summary and preprocessing plan on the main screen.
+        </p>
 
-      <div style={subtitleStyle}>
-        Visual exploration of dataset structure and feature relationships.
+        <div className="dashboard__grid">
+          {charts.map((img, index) => (
+            <article key={index} className="chart-card">
+              <h2 className="chart-card__title">
+                {CHART_TITLES[index] ?? `Chart ${index + 1}`}
+              </h2>
+              <img
+                src={`data:image/png;base64,${img}`}
+                alt={CHART_TITLES[index] ?? `Chart ${index + 1}`}
+                className="chart-card__img"
+                loading="lazy"
+              />
+            </article>
+          ))}
+        </div>
+
+        <div className="dashboard__back">
+          <button type="button" className="btn btn--primary" onClick={() => setCharts(null)}>
+            Back to analysis
+          </button>
+        </div>
       </div>
-
-      <div style={insightCard}>
-        These charts provide a quick overview of distribution patterns,
-        feature interactions, and potential correlations within the dataset.
-      </div>
-
-      <div style={gridStyle}>
-        {charts.map((img, index) => (
-          <div key={index} style={cardStyle}>
-
-            <div style={titleStyle}>
-              {chartTitles[index] || `Chart ${index+1}`}
-            </div>
-
-            <img
-              src={`data:image/png;base64,${img}`}
-              alt="chart"
-              style={imgStyle}
-            />
-
-          </div>
-        ))}
-      </div>
-
-      <button
-        style={buttonStyle}
-        onClick={() => setCharts(null)}
-      >
-        Return to Analysis
-      </button>
-
     </div>
   );
 }

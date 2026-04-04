@@ -1,35 +1,10 @@
 function EDADashboard({ edaSummary }) {
   if (!edaSummary) return null;
 
-  const badgeStyle = (status) => {
-    if (status === "high")
-      return {
-        background: "#dc2626",
-        color: "white",
-        padding: "6px 12px",
-        borderRadius: "20px",
-        fontSize: "12px",
-        fontWeight: "500"
-      };
-
-    if (status === "medium")
-      return {
-        background: "#f59e0b",
-        color: "black",
-        padding: "6px 12px",
-        borderRadius: "20px",
-        fontSize: "12px",
-        fontWeight: "500"
-      };
-
-    return {
-      background: "#16a34a",
-      color: "white",
-      padding: "6px 12px",
-      borderRadius: "20px",
-      fontSize: "12px",
-      fontWeight: "500"
-    };
+  const badgeClass = (status) => {
+    if (status === "high") return "badge badge--high";
+    if (status === "medium") return "badge badge--medium";
+    return "badge badge--low";
   };
 
   const getStabilityLevel = (score) => {
@@ -38,152 +13,103 @@ function EDADashboard({ edaSummary }) {
     return "low";
   };
 
-  const cardStyle = {
-    background: "rgba(255,255,255,0.05)",
-    padding: "24px",
-    borderRadius: "14px",
-    marginTop: "30px",
-    border: "1px solid rgba(255,255,255,0.08)",
-    backdropFilter: "blur(6px)"
-  };
-
-  const pillContainer = {
-    display: "flex",
-    flexWrap: "wrap",
-    gap: "12px",
-    marginTop: "10px"
-  };
-
-  const tableHeader = {
-    background: "rgba(255,255,255,0.08)"
-  };
-
-  const thStyle = {
-    padding: "10px",
-    textAlign: "left"
-  };
-
-  const tdStyle = {
-    padding: "8px"
-  };
+  const flags = edaSummary.dataset_flags;
 
   return (
-    <div style={{ marginTop: "60px" }}>
-      <h2 style={{ marginBottom: "20px" }}>EDA Dashboard</h2>
+    <section className="section">
+      <h2>EDA dashboard</h2>
 
-      {/* ===================== */}
-      {/* Dataset Risk Summary */}
-      {/* ===================== */}
-
-      <div style={cardStyle}>
-        <h3>Dataset Risk Summary</h3>
-
-        <div style={pillContainer}>
-          {edaSummary.dataset_flags.has_high_missing && (
-            <span style={badgeStyle("high")}>⚠ High Missing</span>
+      <div className="card">
+        <h3 className="card__title">Dataset risk summary</h3>
+        <div className="badge-row">
+          {flags.has_high_missing && (
+            <span className={badgeClass("high")}>High missing values</span>
           )}
-
-          {edaSummary.dataset_flags.has_high_skew && (
-            <span style={badgeStyle("medium")}>⚠ High Skew</span>
+          {flags.has_high_skew && (
+            <span className={badgeClass("medium")}>High skew</span>
           )}
-
-          {edaSummary.dataset_flags.has_multicollinearity && (
-            <span style={badgeStyle("medium")}>⚠ Multicollinearity</span>
+          {flags.has_multicollinearity && (
+            <span className={badgeClass("medium")}>Multicollinearity</span>
           )}
-
-          {edaSummary.dataset_flags.needs_scaling && (
-            <span style={badgeStyle("medium")}>⚠ Needs Scaling</span>
+          {flags.needs_scaling && (
+            <span className={badgeClass("medium")}>Scaling recommended</span>
           )}
-
-          {edaSummary.dataset_flags.has_outliers && (
-            <span style={badgeStyle("medium")}>⚠ Outliers</span>
+          {flags.has_outliers && (
+            <span className={badgeClass("medium")}>Outliers detected</span>
           )}
-
-          {!edaSummary.dataset_flags.has_high_missing &&
-            !edaSummary.dataset_flags.has_high_skew &&
-            !edaSummary.dataset_flags.has_multicollinearity &&
-            !edaSummary.dataset_flags.needs_scaling &&
-            !edaSummary.dataset_flags.has_outliers && (
-              <span style={badgeStyle("low")}>✓ No Major Risks Detected</span>
+          {!flags.has_high_missing &&
+            !flags.has_high_skew &&
+            !flags.has_multicollinearity &&
+            !flags.needs_scaling &&
+            !flags.has_outliers && (
+              <span className={badgeClass("low")}>No major risks detected</span>
             )}
         </div>
       </div>
 
-      {/* ===================== */}
-      {/* Dataset Overview */}
-      {/* ===================== */}
-
-      <div style={cardStyle}>
-        <h3>Dataset Overview</h3>
-        <p><strong>Rows:</strong> {edaSummary.n_rows}</p>
-        <p><strong>Features:</strong> {edaSummary.n_features}</p>
-        <p><strong>Numerical Ratio:</strong> {edaSummary.numerical_ratio}</p>
-        <p><strong>Categorical Ratio:</strong> {edaSummary.categorical_ratio}</p>
+      <div className="card">
+        <h3 className="card__title">Dataset overview</h3>
+        <p>
+          <strong style={{ color: "var(--text)" }}>Rows:</strong> {edaSummary.n_rows}
+        </p>
+        <p>
+          <strong style={{ color: "var(--text)" }}>Features:</strong>{" "}
+          {edaSummary.n_features}
+        </p>
+        <p>
+          <strong style={{ color: "var(--text)" }}>Numerical ratio:</strong>{" "}
+          {edaSummary.numerical_ratio}
+        </p>
+        <p>
+          <strong style={{ color: "var(--text)" }}>Categorical ratio:</strong>{" "}
+          {edaSummary.categorical_ratio}
+        </p>
       </div>
 
-      {/* ===================== */}
-      {/* Data Quality */}
-      {/* ===================== */}
-
-      <div style={cardStyle}>
-        <h3>Data Quality</h3>
-
+      <div className="card">
+        <h3 className="card__title">Data quality</h3>
         <p>
-          <strong>High Missing:</strong>{" "}
+          <strong style={{ color: "var(--text)" }}>High missing:</strong>{" "}
           {edaSummary.high_missing_columns.length > 0
             ? edaSummary.high_missing_columns.join(", ")
             : "None"}
         </p>
-
         <p>
-          <strong>Moderate Missing:</strong>{" "}
+          <strong style={{ color: "var(--text)" }}>Moderate missing:</strong>{" "}
           {edaSummary.moderate_missing_columns.length > 0
             ? edaSummary.moderate_missing_columns.join(", ")
             : "None"}
         </p>
-
         <p>
-          <strong>Low Variance:</strong>{" "}
+          <strong style={{ color: "var(--text)" }}>Low variance:</strong>{" "}
           {edaSummary.low_variance_columns.length > 0
             ? edaSummary.low_variance_columns.join(", ")
             : "None"}
         </p>
       </div>
 
-      {/* ===================== */}
-      {/* Distribution Signals */}
-      {/* ===================== */}
-
-      <div style={cardStyle}>
-        <h3>Distribution Signals</h3>
-
+      <div className="card">
+        <h3 className="card__title">Distribution signals</h3>
         <p>
-          <strong>High Skew Columns:</strong>{" "}
+          <strong style={{ color: "var(--text)" }}>High skew columns:</strong>{" "}
           {edaSummary.high_skew_columns.length > 0
             ? edaSummary.high_skew_columns.join(", ")
             : "None"}
         </p>
-
         <p>
-          <strong>Needs Scaling:</strong>{" "}
+          <strong style={{ color: "var(--text)" }}>Needs scaling:</strong>{" "}
           {edaSummary.dataset_flags.needs_scaling ? "Yes" : "No"}
         </p>
       </div>
 
-      {/* ===================== */}
-      {/* Correlation */}
-      {/* ===================== */}
-
-      <div style={cardStyle}>
-        <h3>Correlation Signals</h3>
-
+      <div className="card">
+        <h3 className="card__title">Correlation signals</h3>
         <p>
-          <strong>Multicollinearity Score:</strong>{" "}
+          <strong style={{ color: "var(--text)" }}>Multicollinearity score:</strong>{" "}
           {edaSummary.multicollinearity_score}
         </p>
-
         {edaSummary.multicollinearity_pairs.length > 0 && (
-          <ul>
+          <ul className="insight-list">
             {edaSummary.multicollinearity_pairs.map((pair, index) => (
               <li key={index}>
                 {pair.col1} ↔ {pair.col2} (corr: {pair.corr})
@@ -193,49 +119,41 @@ function EDADashboard({ edaSummary }) {
         )}
       </div>
 
-      {/* ===================== */}
-      {/* Feature Stability */}
-      {/* ===================== */}
-
-      <div style={cardStyle}>
-        <h3>Feature Stability Analysis</h3>
-
-        <table style={{ width: "100%", borderCollapse: "collapse" }}>
-          <thead>
-            <tr style={tableHeader}>
-              <th style={thStyle}>Feature</th>
-              <th style={thStyle}>Stability Score</th>
-              <th style={thStyle}>Risk Level</th>
-            </tr>
-          </thead>
-
-          <tbody>
-            {Object.entries(edaSummary.feature_stability).map(
-              ([feature, score]) => {
-
+      <div className="card">
+        <h3 className="card__title">Feature stability</h3>
+        <div className="table-wrap">
+          <table className="data-table">
+            <thead>
+              <tr>
+                <th>Feature</th>
+                <th>Stability score</th>
+                <th>Risk level</th>
+              </tr>
+            </thead>
+            <tbody>
+              {Object.entries(edaSummary.feature_stability).map(([feature, score]) => {
                 const level = getStabilityLevel(score);
-
                 return (
                   <tr key={feature}>
-                    <td style={tdStyle}>{feature}</td>
-                    <td style={tdStyle}>{score}</td>
-                    <td style={tdStyle}>
-                      <span style={badgeStyle(level)}>
+                    <td>{feature}</td>
+                    <td>{score}</td>
+                    <td>
+                      <span className={badgeClass(level)}>
                         {level === "high"
-                          ? "High Risk"
+                          ? "High risk"
                           : level === "medium"
-                          ? "Moderate"
-                          : "Stable"}
+                            ? "Moderate"
+                            : "Stable"}
                       </span>
                     </td>
                   </tr>
                 );
-              }
-            )}
-          </tbody>
-        </table>
+              })}
+            </tbody>
+          </table>
+        </div>
       </div>
-    </div>
+    </section>
   );
 }
 
