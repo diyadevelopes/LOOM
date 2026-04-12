@@ -1,4 +1,104 @@
-def generate_preprocessing_plan(eda_summary, task_type, model_family, df):
+def _allowed_numeric_imputation(n_rows, pct):
+    base = ["median", "mean", "constant"]
+    if n_rows < 12000 and 0 < pct < 45:
+        return ["median", "mean", "knn", "constant"]
+    return base
+
+
+def _allowed_categorical_imputation():
+    return ["most_frequent", "constant"]
+
+
+def recommend_imputation_entry(col, pct, eda_summary, df, drop_columns):
+    if col in drop_columns:
+        return None
+
+    numerical_cols = eda_summary.get("numerical_columns") or []
+    categorical_cols = eda_summary.get("categorical_columns") or []
+    skew_map = eda_summary.get("skewness") or {}
+    out_map = eda_summary.get("outlier_percentage") or {}
+    dom_map = eda_summary.get("dominant_ratio") or {}
+    n_rows = eda_summary.get("n_rows") or len(df)
+
+    if col in numerical_cols:
+        sk = abs(float(skew_map.get(col) or 0))
+        op = float(out_map.get(col) or 0)
+        alternatives = _allowed_numeric_imputation(n_rows, pct)
+        parts = [f"{pct}% missing"]
+
+        if sk > 1.0:
+            method = "median"
+            parts.append(f"strong skew (|skew|≈{sk:.2f}) — median is more robust than mean")
+        elif op > 12:
+            method = "median"
+            parts.append(f"~{op}% values beyond IQR — median resists outlier pull")
+        elif pct > 35:
+            method = "median"
+            parts.append("heavy missingness — median limits distortion from long tails")
+        elif sk > 0.5:
+            method = "median"
+            parts.append("mild skew — median preferred for stability")
+        else:
+            method = "mean"
+            parts.append("near-symmetric distribution — mean preserves expected value")
+
+        reason = "; ".join(parts)
+        return {
+            "method": method,
+            "recommended_method": method,
+            "reason": reason,
+            "alternatives": alternatives,
+        }
+
+    if col in categorical_cols:
+        alternatives = _allowed_categorical_imputation()
+        dom = dom_map.get(col)
+        method = "most_frequent"
+        parts = [f"{pct}% missing"]
+        if dom is not None and float(dom) > 88:
+            parts.append("one dominant category — mode imputation is usually safe")
+        else:
+            parts.append("categorical column — fill with most frequent observed value")
+        return {
+            "method": method,
+            "recommended_method": method,
+            "reason": "; ".join(parts),
+            "alternatives": alternatives,
+        }
+
+    alternatives = _allowed_categorical_imputation()
+    return {
+        "method": "most_frequent",
+        "recommended_method": "most_frequent",
+        "reason": f"{pct}% missing; treating as categorical by default",
+        "alternatives": alternatives,
+    }
+
+
+def _apply_imputation_override(entry, col, imputation_overrides):
+    if not imputation_overrides or col not in imputation_overrides:
+        entry["user_override"] = False
+        return entry
+
+    chosen = str(imputation_overrides[col]).strip().lower().replace(" ", "_")
+    rec = entry["recommended_method"]
+    alts = [str(a).lower() for a in entry.get("alternatives", [])]
+
+    if chosen == rec.lower() or chosen in alts:
+        entry["method"] = chosen
+        entry["user_override"] = chosen != rec.lower()
+        if entry["user_override"]:
+            entry["override_note"] = f"Using “{chosen}” instead of recommended “{rec}”."
+    else:
+        entry["user_override"] = False
+        entry["override_note"] = f"Ignored unknown override “{chosen}”; kept recommended “{rec}”."
+
+    return entry
+
+
+def generate_preprocessing_plan(eda_summary, task_type, model_family, df, imputation_overrides=None):
+
+    imputation_overrides = imputation_overrides or {}
 
     preprocessing_plan = {
         "drop_columns": {},
@@ -52,16 +152,13 @@ def generate_preprocessing_plan(eda_summary, task_type, model_family, df):
             continue
 
         if pct > 0:
-
-            if col in eda_summary["numerical_columns"]:
-                method = "median" if pct > 30 else "mean"
-            else:
-                method = "most_frequent"
-
-            preprocessing_plan["imputation"][col] = {
-                "method": method,
-                "reason": f"{pct}% missing values detected"
-            }
+            entry = recommend_imputation_entry(
+                col, float(pct), eda_summary, df, preprocessing_plan["drop_columns"]
+            )
+            if entry:
+                preprocessing_plan["imputation"][col] = _apply_imputation_override(
+                    entry, col, imputation_overrides
+                )
 
     # =====================================================
     # ENCODING

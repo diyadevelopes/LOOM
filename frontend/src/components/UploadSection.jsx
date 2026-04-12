@@ -1,16 +1,48 @@
-import axios from "axios";
 import { useState } from "react";
+import { useAnalysis } from "../context/AnalysisContext";
+import { useAuth } from "../context/AuthContext";
+import { api } from "../api/client";
 
-function UploadSection({ setFile, setDatasetDecision }) {
+function PreviewTable({ rows, maxRows }) {
+  const slice = maxRows != null ? rows.slice(0, maxRows) : rows;
+  if (!rows?.length) return null;
+
+  return (
+    <table className="data-table">
+      <thead>
+        <tr>
+          {Object.keys(rows[0]).map((col) => (
+            <th key={col}>{col}</th>
+          ))}
+        </tr>
+      </thead>
+      <tbody>
+        {slice.map((row, i) => (
+          <tr key={i}>
+            {Object.values(row).map((val, j) => (
+              <td key={j}>{String(val)}</td>
+            ))}
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
+}
+
+function UploadSection({ compact = false }) {
+  const { setFile, setDatasetDecision, resetAfterNewUpload } = useAnalysis();
+  const { logActivity } = useAuth();
+
   const [selectedFile, setSelectedFile] = useState(null);
   const [datasetInfo, setDatasetInfo] = useState(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
+  const [previewOpen, setPreviewOpen] = useState(false);
 
   const handleFileChange = (e) => {
-    const file = e.target.files[0];
-    setSelectedFile(file);
-    setFile(file);
+    const f = e.target.files[0];
+    setSelectedFile(f);
+    setFile(f);
     setError(null);
   };
 
@@ -26,114 +58,110 @@ function UploadSection({ setFile, setDatasetDecision }) {
     try {
       setLoading(true);
       setError(null);
+      resetAfterNewUpload();
 
-      const response = await axios.post(
-        "http://127.0.0.1:8000/analyze-dataset",
-        formData
-      );
+      const response = await api.post("/analyze-dataset", formData);
+
+      if (response.data?.error) {
+        setError(response.data.error);
+        setDatasetInfo(null);
+        setDatasetDecision(null);
+        return;
+      }
 
       setDatasetDecision(response.data);
       setDatasetInfo(response.data);
+
+      void logActivity("dataset_analyzed", {
+        file_name: selectedFile.name,
+        rows: response.data.dataset_summary?.n_rows,
+        columns: response.data.dataset_summary?.n_features,
+      });
     } catch (err) {
       console.error(err);
       setError(
         err.response?.data?.detail ||
-          "Could not analyze the dataset. Is the API running on port 8000?"
+          "Could not analyze the dataset. Is the API running?"
       );
     } finally {
       setLoading(false);
     }
   };
 
+  const previewRows = datasetInfo?.preview_rows;
+  const columnSummary = datasetInfo?.column_summary;
+
   return (
-    <section className="section">
-      <h2>Upload dataset</h2>
+    <section className={`section ${compact ? "section--compact" : ""}`}>
+      {!compact && <h2 className="section-title">Upload Dataset</h2>}
 
-      <div className="field" style={{ marginBottom: "0.5rem" }}>
+      {/* Upload Box */}
+      <div className="upload-box">
         <input type="file" accept=".csv" onChange={handleFileChange} />
-      </div>
 
-      <div className="btn-group" style={{ marginTop: 0 }}>
+        {/* File Name */}
+        {selectedFile && (
+          <div className="file-chip">
+            📁 {selectedFile.name}
+          </div>
+        )}
+
         <button
-          type="button"
-          className="btn btn--primary"
+          className="btn btn--primary upload-btn"
           onClick={handleUpload}
           disabled={loading}
         >
-          {loading ? "Analyzing…" : "Analyze dataset"}
+          {loading ? "Analyzing..." : "Analyze Dataset"}
         </button>
+
+        {error && <div className="alert alert--error">{error}</div>}
       </div>
 
-      {error && (
-        <div className="alert alert--error" role="alert">
-          {error}
-        </div>
-      )}
-
+      {/* Overview */}
       {datasetInfo && (
-        <div className="card card--flush-top">
-          <h3 className="card__title">Dataset overview</h3>
-          <p>
-            <strong style={{ color: "var(--text)" }}>Rows:</strong>{" "}
-            {datasetInfo.dataset_summary.n_rows}
-          </p>
-          <p>
-            <strong style={{ color: "var(--text)" }}>Columns:</strong>{" "}
-            {datasetInfo.dataset_summary.n_features}
-          </p>
-        </div>
-      )}
-
-      {datasetInfo?.preview_rows && (
         <div className="card">
-          <h3 className="card__title">Preview</h3>
-          <div className="table-wrap">
-            <table className="data-table">
-              <thead>
-                <tr>
-                  {Object.keys(datasetInfo.preview_rows[0]).map((col) => (
-                    <th key={col}>{col}</th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {datasetInfo.preview_rows.map((row, i) => (
-                  <tr key={i}>
-                    {Object.values(row).map((val, j) => (
-                      <td key={j}>{String(val)}</td>
-                    ))}
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+          <h3 className="card__title">Dataset Overview</h3>
+
+          <div className="overview-grid">
+            <div className="overview-item">
+              <span>Rows</span>
+              <strong>{datasetInfo.dataset_summary.n_rows}</strong>
+            </div>
+            <div className="overview-item">
+              <span>Columns</span>
+              <strong>{datasetInfo.dataset_summary.n_features}</strong>
+            </div>
           </div>
         </div>
       )}
 
-      {datasetInfo?.column_summary && (
+      {/* Preview */}
+      {previewRows && (
         <div className="card">
-          <h3 className="card__title">Column summary</h3>
+          <div className="card__header">
+            <h3>Preview</h3>
+            <button
+              className="btn btn--ghost btn--small"
+              onClick={() => setPreviewOpen(true)}
+            >
+              Expand
+            </button>
+          </div>
+
           <div className="table-wrap">
-            <table className="data-table">
-              <thead>
-                <tr>
-                  <th>Column</th>
-                  <th>Type</th>
-                  <th>Missing</th>
-                  <th>Unique</th>
-                </tr>
-              </thead>
-              <tbody>
-                {datasetInfo.column_summary.map((col, i) => (
-                  <tr key={i}>
-                    <td>{col.column}</td>
-                    <td>{col.dtype}</td>
-                    <td>{col.missing}</td>
-                    <td>{col.unique}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+            <PreviewTable rows={previewRows} maxRows={5} />
+          </div>
+        </div>
+      )}
+
+      {/* Modal */}
+      {previewOpen && (
+        <div className="modal-backdrop" onClick={() => setPreviewOpen(false)}>
+          <div className="modal" onClick={(e) => e.stopPropagation()}>
+            <h2>Full Preview</h2>
+            <div className="table-wrap">
+              <PreviewTable rows={previewRows} />
+            </div>
           </div>
         </div>
       )}
