@@ -33,7 +33,6 @@ def root():
 
 @app.post("/analyze-dataset")
 async def analyze_dataset_endpoint(file: UploadFile = File(...)):
-
     contents = await file.read()
 
     try:
@@ -42,9 +41,6 @@ async def analyze_dataset_endpoint(file: UploadFile = File(...)):
         return {"error": "Invalid CSV file"}
 
     result = generate_model_decision_output(df)
-
-    result = generate_model_decision_output(df)
-
     return clean_for_json(result)
 
 
@@ -53,7 +49,6 @@ async def run_eda_endpoint(
     file: UploadFile = File(...),
     target_col: str = Form("")
 ):
-
     contents = await file.read()
 
     try:
@@ -65,14 +60,13 @@ async def run_eda_endpoint(
         return {"error": "Invalid target column"}
 
     eda_summary = run_eda(df, target_col)
-
     insights = generate_insights(eda_summary)
     quality = compute_dataset_quality(eda_summary)
 
     return clean_for_json({
-    "eda_summary": eda_summary,
-    "insights": insights,
-    "dataset_quality": quality
+        "eda_summary": eda_summary,
+        "insights": insights,
+        "dataset_quality": quality
     })
 
 
@@ -83,7 +77,6 @@ async def generate_preprocessing_plan_endpoint(
     task_type: str = Form(""),
     model_family: str = Form("")
 ):
-
     contents = await file.read()
 
     try:
@@ -103,7 +96,7 @@ async def generate_preprocessing_plan_endpoint(
         df=df
     )
 
-    return plan
+    return clean_for_json(plan)
 
 
 @app.post("/recompute-decision")
@@ -112,7 +105,6 @@ async def recompute_decision(
     target_col: str = Form(...),
     task_type: str = Form("")
 ):
-
     contents = await file.read()
 
     try:
@@ -131,13 +123,10 @@ async def recompute_decision(
 
     analysis = analyze_dataset(df)
 
-    # Infer task if not provided
     if not task_type:
         task_type = infer_task_type(df, target_col)
 
     model_recommendation = recommend_model_family(task_type, analysis)
-
-    # 🔥 Compute explainable score
     score, reasons = score_target_column(df, target_col, analysis)
 
     if score >= 7:
@@ -161,7 +150,6 @@ async def generate_dashboard_endpoint(
     file: UploadFile = File(...),
     target_col: str = Form("")
 ):
-
     contents = await file.read()
 
     try:
@@ -169,6 +157,8 @@ async def generate_dashboard_endpoint(
     except Exception:
         return {"error": "Invalid CSV file"}
 
-    charts = generate_dashboard(df, target_col)
+    if target_col and target_col not in df.columns:
+        return {"error": "Invalid target column"}
 
-    return clean_for_json({"charts": charts})
+    dashboard_data = generate_dashboard(df, target_col)
+    return clean_for_json(dashboard_data)
