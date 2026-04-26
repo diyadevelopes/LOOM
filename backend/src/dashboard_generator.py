@@ -2,7 +2,8 @@ import matplotlib.pyplot as plt
 import seaborn as sns
 import io
 import base64
-
+import numpy as np
+import pandas as pd
 
 def fig_to_base64(fig):
     buf = io.BytesIO()

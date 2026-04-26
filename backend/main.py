@@ -187,6 +187,9 @@ async def recompute_decision(
     })
 
 
+# dashboard work
+
+
 @app.post("/generate-dashboard")
 async def generate_dashboard_endpoint(
     file: UploadFile = File(...),
@@ -220,14 +223,17 @@ async def dashboard_data_endpoint(
     if target_col and target_col not in df.columns:
         return {"error": "Invalid target column"}
 
-    payload = build_dashboard_payload(df, target_col)
+    payload = build_dashboard_payload(df, target_col, user_charts=[])
+
     return clean_for_json(payload)
+
+
 @app.post("/custom-chart")
 async def custom_chart_endpoint(
     file: UploadFile = File(...),
     chart_type: str = Form(...),
     x_col: str = Form(...),
-    y_col: str = Form(""),
+    y_col: str = Form(None)
 ):
     contents = await file.read()
 
