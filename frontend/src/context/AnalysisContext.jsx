@@ -7,12 +7,15 @@ export function AnalysisProvider({ children }) {
   const [datasetDecision, setDatasetDecision] = useState(null);
   const [edaSummary, setEdaSummary] = useState(null);
   const [preprocessingPlan, setPreprocessingPlan] = useState(null);
-  /** Interactive dashboard payload from POST /dashboard-data */
+
   const [dashboardPayload, setDashboardPayload] = useState(null);
   const [insights, setInsights] = useState(null);
   const [datasetQuality, setDatasetQuality] = useState(null);
-  /** Target / task / model used for last EDA + preprocessing plan (for refetch). */
+
   const [pipelineParams, setPipelineParams] = useState(null);
+
+  // NEW: stores /execute-pipeline result
+  const [pipelineResult, setPipelineResult] = useState(null);
 
   const resetAfterNewUpload = useCallback(() => {
     setEdaSummary(null);
@@ -21,26 +24,38 @@ export function AnalysisProvider({ children }) {
     setInsights(null);
     setDatasetQuality(null);
     setPipelineParams(null);
+    setPipelineResult(null);
   }, []);
 
   const value = useMemo(
     () => ({
       file,
       setFile,
+
       datasetDecision,
       setDatasetDecision,
+
       edaSummary,
       setEdaSummary,
+
       preprocessingPlan,
       setPreprocessingPlan,
+
       dashboardPayload,
       setDashboardPayload,
+
       insights,
       setInsights,
+
       datasetQuality,
       setDatasetQuality,
+
       pipelineParams,
       setPipelineParams,
+
+      pipelineResult,
+      setPipelineResult,
+
       resetAfterNewUpload,
     }),
     [
@@ -52,6 +67,7 @@ export function AnalysisProvider({ children }) {
       insights,
       datasetQuality,
       pipelineParams,
+      pipelineResult,
       resetAfterNewUpload,
     ]
   );
