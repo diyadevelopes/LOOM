@@ -15,11 +15,52 @@ function labelMethod(m) {
   return METHOD_LABELS[m] || m;
 }
 
+function collectImputationOverrides(plan) {
+  const overrides = {};
+
+  Object.entries(plan?.imputation || {}).forEach(([col, info]) => {
+    if (info.method && info.recommended_method && info.method !== info.recommended_method) {
+      overrides[col] = info.method;
+    }
+  });
+
+  return overrides;
+}
+
+function downloadCsv(csv, filename = "loom_processed_dataset.csv") {
+  const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+  const url = URL.createObjectURL(blob);
+
+  const link = document.createElement("a");
+  link.href = url;
+  link.setAttribute("download", filename);
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+
+  URL.revokeObjectURL(url);
+}
+
+function formatScore(score) {
+  if (score === null || score === undefined) return "N/A";
+  return Number(score).toFixed(4);
+}
+
 function PreprocessingPlan({ plan }) {
-  const { file, pipelineParams, setPreprocessingPlan } = useAnalysis();
+  const {
+    file,
+    pipelineParams,
+    setPreprocessingPlan,
+    pipelineResult,
+    setPipelineResult,
+  } = useAnalysis();
+
   const { logActivity } = useAuth();
+
   const [busyCol, setBusyCol] = useState(null);
   const [planError, setPlanError] = useState(null);
+  const [pipelineLoading, setPipelineLoading] = useState(false);
+  const [pipelineError, setPipelineError] = useState(null);
 
   const refreshPlan = useCallback(
     async (imputationOverrides) => {
@@ -34,12 +75,14 @@ function PreprocessingPlan({ plan }) {
 
       const res = await api.post("/generate-preprocessing-plan", formData);
       setPreprocessingPlan(res.data);
+      setPipelineResult(null);
     },
-    [file, pipelineParams, setPreprocessingPlan]
+    [file, pipelineParams, setPreprocessingPlan, setPipelineResult]
   );
 
   useEffect(() => {
     setPlanError(null);
+    setPipelineError(null);
   }, [plan]);
 
   if (!plan) return null;
@@ -48,6 +91,7 @@ function PreprocessingPlan({ plan }) {
 
   const handleImputationChange = async (col, method) => {
     const next = {};
+
     Object.entries(plan.imputation || {}).forEach(([c, info]) => {
       const effective = c === col ? method : info.method;
       if (effective !== info.recommended_method) {
@@ -57,6 +101,7 @@ function PreprocessingPlan({ plan }) {
 
     setBusyCol(col);
     setPlanError(null);
+
     try {
       await refreshPlan(next);
       void logActivity("imputation_customized", { column: col, method });
@@ -71,6 +116,7 @@ function PreprocessingPlan({ plan }) {
   const resetAllImputation = async () => {
     setBusyCol("__all__");
     setPlanError(null);
+
     try {
       await refreshPlan({});
       void logActivity("imputation_customized", { reset_all: true });
@@ -82,6 +128,58 @@ function PreprocessingPlan({ plan }) {
     }
   };
 
+  const runFullPipeline = async () => {
+    if (!file || !pipelineParams?.target) {
+      setPipelineError("Missing file or target column. Please run EDA again.");
+      return;
+    }
+
+    const formData = new FormData();
+    formData.append("file", file);
+    formData.append("target_col", pipelineParams.target);
+    formData.append("task_type", pipelineParams.task || "");
+    formData.append("model_family", pipelineParams.model || "");
+    formData.append(
+      "imputation_overrides",
+      JSON.stringify(collectImputationOverrides(plan))
+    );
+
+    setPipelineLoading(true);
+    setPipelineError(null);
+
+    try {
+      const res = await api.post("/execute-pipeline", formData);
+
+      if (res.data?.error) {
+        setPipelineError(res.data.error);
+        return;
+      }
+
+      setPipelineResult(res.data);
+
+      void logActivity("pipeline_executed", {
+        target: pipelineParams.target,
+        task: pipelineParams.task,
+        model_family: pipelineParams.model,
+        before_score: res.data.before_score,
+        after_score: res.data.after_score,
+      });
+    } catch (e) {
+      console.error(e);
+      setPipelineError(
+        e.response?.data?.detail ||
+          "Could not execute pipeline. Check backend logs."
+      );
+    } finally {
+      setPipelineLoading(false);
+    }
+  };
+
+  const previewRows = pipelineResult?.preview || [];
+  const previewColumns =
+    pipelineResult?.columns?.slice(0, 8) ||
+    (previewRows[0] ? Object.keys(previewRows[0]).slice(0, 8) : []);
+
   return (
     <section className="section">
       <h2>Preprocessing strategy</h2>
@@ -89,6 +187,110 @@ function PreprocessingPlan({ plan }) {
         Auto-generated steps; imputation uses skew, outliers, and missingness. Override any column
         below — the recommended method stays visible.
       </p>
+
+      <div className="card card--accent">
+        <h3 className="card__title">Execute full pipeline</h3>
+        <p>
+          Apply the preprocessing plan to the uploaded dataset, evaluate baseline vs processed
+          performance, preview the transformed data, and download the final CSV.
+        </p>
+
+        {pipelineError && (
+          <div className="alert alert--error" role="alert" style={{ marginTop: "1rem" }}>
+            {pipelineError}
+          </div>
+        )}
+
+        <div className="btn-group" style={{ marginTop: "1rem" }}>
+          <button
+            type="button"
+            className="btn btn--primary"
+            disabled={pipelineLoading}
+            onClick={runFullPipeline}
+          >
+            {pipelineLoading ? "Executing pipeline…" : "Run full pipeline"}
+          </button>
+
+          {pipelineResult?.csv && (
+            <button
+              type="button"
+              className="btn btn--ghost"
+              onClick={() => downloadCsv(pipelineResult.csv)}
+            >
+              Download processed CSV
+            </button>
+          )}
+        </div>
+      </div>
+
+      {pipelineResult && (
+        <div className="card">
+          <h3 className="card__title">Pipeline results</h3>
+
+          <div className="stats-grid">
+            <div className="stat-card">
+              <span className="stat-card__label">Before preprocessing</span>
+              <strong className="stat-card__value">
+                {formatScore(pipelineResult.before_score)}
+              </strong>
+            </div>
+
+            <div className="stat-card">
+              <span className="stat-card__label">After preprocessing</span>
+              <strong className="stat-card__value">
+                {formatScore(pipelineResult.after_score)}
+              </strong>
+            </div>
+
+            <div className="stat-card">
+              <span className="stat-card__label">Improvement</span>
+              <strong className="stat-card__value">
+                {pipelineResult.improvement ?? "N/A"}
+                {pipelineResult.improvement_percentage !== null &&
+                  pipelineResult.improvement_percentage !== undefined &&
+                  ` (${pipelineResult.improvement_percentage}%)`}
+              </strong>
+            </div>
+
+            <div className="stat-card">
+              <span className="stat-card__label">Processed shape</span>
+              <strong className="stat-card__value">
+                {pipelineResult.shape?.rows} × {pipelineResult.shape?.columns}
+              </strong>
+            </div>
+          </div>
+
+          {previewRows.length > 0 && (
+            <div style={{ marginTop: "1.25rem", overflowX: "auto" }}>
+              <h4 style={{ marginBottom: "0.75rem" }}>Processed data preview</h4>
+              <table className="data-table">
+                <thead>
+                  <tr>
+                    {previewColumns.map((col) => (
+                      <th key={col}>{col}</th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {previewRows.map((row, idx) => (
+                    <tr key={idx}>
+                      {previewColumns.map((col) => (
+                        <td key={col}>{String(row[col] ?? "")}</td>
+                      ))}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+
+              {pipelineResult.columns?.length > 8 && (
+                <p style={{ marginTop: "0.75rem", color: "var(--text-dim)" }}>
+                  Showing first 8 columns only. Download CSV for full processed data.
+                </p>
+              )}
+            </div>
+          )}
+        </div>
+      )}
 
       <div className="card">
         <h3 className="card__title">Drop columns</h3>
@@ -119,11 +321,13 @@ function PreprocessingPlan({ plan }) {
             </button>
           )}
         </div>
+
         {planError && (
           <div className="alert alert--error" role="alert">
             {planError}
           </div>
         )}
+
         {imputationEntries.length > 0 ? (
           <ul className="imputation-list">
             {imputationEntries.map(([col, info]) => {
@@ -140,10 +344,12 @@ function PreprocessingPlan({ plan }) {
                       <span className="imputation-row__badge">Custom</span>
                     )}
                   </div>
+
                   <div className="imputation-row__control">
                     <label className="visually-hidden" htmlFor={`imp-${col}`}>
                       Imputation for {col}
                     </label>
+
                     <select
                       id={`imp-${col}`}
                       className="select select--compact"
@@ -158,7 +364,9 @@ function PreprocessingPlan({ plan }) {
                       ))}
                     </select>
                   </div>
+
                   <p className="imputation-row__reason">{info.reason}</p>
+
                   {info.override_note && (
                     <p className="imputation-row__note">{info.override_note}</p>
                   )}
