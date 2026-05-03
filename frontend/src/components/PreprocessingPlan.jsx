@@ -19,7 +19,11 @@ function collectImputationOverrides(plan) {
   const overrides = {};
 
   Object.entries(plan?.imputation || {}).forEach(([col, info]) => {
-    if (info.method && info.recommended_method && info.method !== info.recommended_method) {
+    if (
+      info.method &&
+      info.recommended_method &&
+      info.method !== info.recommended_method
+    ) {
       overrides[col] = info.method;
     }
   });
@@ -44,6 +48,23 @@ function downloadCsv(csv, filename = "loom_processed_dataset.csv") {
 function formatScore(score) {
   if (score === null || score === undefined) return "N/A";
   return Number(score).toFixed(4);
+}
+
+function formatImprovement(result) {
+  if (!result) return "N/A";
+
+  const improvement =
+    result.improvement !== null && result.improvement !== undefined
+      ? result.improvement
+      : "N/A";
+
+  const percentage =
+    result.improvement_percentage !== null &&
+    result.improvement_percentage !== undefined
+      ? ` (${result.improvement_percentage}%)`
+      : "";
+
+  return `${improvement}${percentage}`;
 }
 
 function PreprocessingPlan({ plan }) {
@@ -71,7 +92,10 @@ function PreprocessingPlan({ plan }) {
       formData.append("target_col", pipelineParams.target);
       formData.append("task_type", pipelineParams.task || "");
       formData.append("model_family", pipelineParams.model || "");
-      formData.append("imputation_overrides", JSON.stringify(imputationOverrides || {}));
+      formData.append(
+        "imputation_overrides",
+        JSON.stringify(imputationOverrides || {})
+      );
 
       const res = await api.post("/generate-preprocessing-plan", formData);
       setPreprocessingPlan(res.data);
@@ -184,19 +208,24 @@ function PreprocessingPlan({ plan }) {
     <section className="section">
       <h2>Preprocessing strategy</h2>
       <p style={{ marginTop: "-0.25rem", marginBottom: "1rem" }}>
-        Auto-generated steps; imputation uses skew, outliers, and missingness. Override any column
-        below — the recommended method stays visible.
+        Auto-generated steps; imputation uses skew, outliers, and missingness.
+        Override any column below — the recommended method stays visible.
       </p>
 
       <div className="card card--accent">
         <h3 className="card__title">Execute full pipeline</h3>
         <p>
-          Apply the preprocessing plan to the uploaded dataset, evaluate baseline vs processed
-          performance, preview the transformed data, and download the final CSV.
+          Apply the preprocessing plan to the uploaded dataset, evaluate baseline
+          vs processed performance, preview the transformed data, and download
+          the final CSV.
         </p>
 
         {pipelineError && (
-          <div className="alert alert--error" role="alert" style={{ marginTop: "1rem" }}>
+          <div
+            className="alert alert--error"
+            role="alert"
+            style={{ marginTop: "1rem" }}
+          >
             {pipelineError}
           </div>
         )}
@@ -224,67 +253,88 @@ function PreprocessingPlan({ plan }) {
       </div>
 
       {pipelineResult && (
-        <div className="card">
-          <h3 className="card__title">Pipeline results</h3>
+        <div className="card pipeline-results-card">
+          <div className="pipeline-results-head">
+            <div>
+              <h3 className="card__title">Pipeline results</h3>
+              <p className="text-muted">
+                Baseline model performance compared against the processed
+                dataset.
+              </p>
+            </div>
 
-          <div className="stats-grid">
-            <div className="stat-card">
-              <span className="stat-card__label">Before preprocessing</span>
-              <strong className="stat-card__value">
+            {pipelineResult.metric && (
+              <span className="pipeline-metric-pill">
+                Metric: {pipelineResult.metric}
+              </span>
+            )}
+          </div>
+
+          <div className="metric-grid">
+            <div className="metric-card">
+              <span className="metric-card__label">Before preprocessing</span>
+              <span className="metric-card__value">
                 {formatScore(pipelineResult.before_score)}
-              </strong>
+              </span>
             </div>
 
-            <div className="stat-card">
-              <span className="stat-card__label">After preprocessing</span>
-              <strong className="stat-card__value">
+            <div className="metric-card">
+              <span className="metric-card__label">After preprocessing</span>
+              <span className="metric-card__value">
                 {formatScore(pipelineResult.after_score)}
-              </strong>
+              </span>
             </div>
 
-            <div className="stat-card">
-              <span className="stat-card__label">Improvement</span>
-              <strong className="stat-card__value">
-                {pipelineResult.improvement ?? "N/A"}
-                {pipelineResult.improvement_percentage !== null &&
-                  pipelineResult.improvement_percentage !== undefined &&
-                  ` (${pipelineResult.improvement_percentage}%)`}
-              </strong>
+            <div className="metric-card metric-card--success">
+              <span className="metric-card__label">Improvement</span>
+              <span className="metric-card__value">
+                {formatImprovement(pipelineResult)}
+              </span>
             </div>
 
-            <div className="stat-card">
-              <span className="stat-card__label">Processed shape</span>
-              <strong className="stat-card__value">
-                {pipelineResult.shape?.rows} × {pipelineResult.shape?.columns}
-              </strong>
+            <div className="metric-card">
+              <span className="metric-card__label">Processed shape</span>
+              <span className="metric-card__value">
+                {pipelineResult.shape?.rows ?? "N/A"} ×{" "}
+                {pipelineResult.shape?.columns ?? "N/A"}
+              </span>
             </div>
           </div>
 
           {previewRows.length > 0 && (
-            <div style={{ marginTop: "1.25rem", overflowX: "auto" }}>
-              <h4 style={{ marginBottom: "0.75rem" }}>Processed data preview</h4>
-              <table className="data-table">
-                <thead>
-                  <tr>
-                    {previewColumns.map((col) => (
-                      <th key={col}>{col}</th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody>
-                  {previewRows.map((row, idx) => (
-                    <tr key={idx}>
+            <div className="processed-preview">
+              <div className="processed-preview__head">
+                <h4>Processed data preview</h4>
+                {pipelineResult.columns?.length > 8 && (
+                  <span>Showing first 8 columns</span>
+                )}
+              </div>
+
+              <div className="table-wrap">
+                <table className="data-table">
+                  <thead>
+                    <tr>
                       {previewColumns.map((col) => (
-                        <td key={col}>{String(row[col] ?? "")}</td>
+                        <th key={col}>{col}</th>
                       ))}
                     </tr>
-                  ))}
-                </tbody>
-              </table>
+                  </thead>
+
+                  <tbody>
+                    {previewRows.map((row, idx) => (
+                      <tr key={idx}>
+                        {previewColumns.map((col) => (
+                          <td key={col}>{String(row[col] ?? "")}</td>
+                        ))}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
 
               {pipelineResult.columns?.length > 8 && (
-                <p style={{ marginTop: "0.75rem", color: "var(--text-dim)" }}>
-                  Showing first 8 columns only. Download CSV for full processed data.
+                <p className="text-muted" style={{ marginTop: "0.75rem" }}>
+                  Download the CSV to view the complete processed dataset.
                 </p>
               )}
             </div>
@@ -298,7 +348,8 @@ function PreprocessingPlan({ plan }) {
           <ul className="insight-list">
             {Object.entries(plan.drop_columns).map(([col, info]) => (
               <li key={col}>
-                <strong style={{ color: "var(--text)" }}>{col}</strong> — {info.reason}
+                <strong style={{ color: "var(--text)" }}>{col}</strong> —{" "}
+                {info.reason}
               </li>
             ))}
           </ul>
@@ -310,6 +361,7 @@ function PreprocessingPlan({ plan }) {
       <div className="card">
         <div className="imputation-head">
           <h3 className="card__title">Missing value imputation</h3>
+
           {imputationEntries.length > 0 && (
             <button
               type="button"
@@ -340,6 +392,7 @@ function PreprocessingPlan({ plan }) {
                 <li key={col} className="imputation-row">
                   <div className="imputation-row__col">
                     <span className="imputation-row__name">{col}</span>
+
                     {isOverride && (
                       <span className="imputation-row__badge">Custom</span>
                     )}
@@ -355,11 +408,15 @@ function PreprocessingPlan({ plan }) {
                       className="select select--compact"
                       value={info.method}
                       disabled={busyCol != null}
-                      onChange={(e) => handleImputationChange(col, e.target.value)}
+                      onChange={(e) =>
+                        handleImputationChange(col, e.target.value)
+                      }
                     >
                       {options.map((m) => (
                         <option key={m} value={m}>
-                          {m === rec ? `${labelMethod(m)} (recommended)` : labelMethod(m)}
+                          {m === rec
+                            ? `${labelMethod(m)} (recommended)`
+                            : labelMethod(m)}
                         </option>
                       ))}
                     </select>
@@ -368,7 +425,9 @@ function PreprocessingPlan({ plan }) {
                   <p className="imputation-row__reason">{info.reason}</p>
 
                   {info.override_note && (
-                    <p className="imputation-row__note">{info.override_note}</p>
+                    <p className="imputation-row__note">
+                      {info.override_note}
+                    </p>
                   )}
                 </li>
               );
@@ -385,8 +444,11 @@ function PreprocessingPlan({ plan }) {
           <ul className="insight-list">
             {Object.entries(plan.encoding).map(([col, info]) => (
               <li key={col}>
-                <strong style={{ color: "var(--text)" }}>{col}</strong> — {info.method}{" "}
-                <span style={{ color: "var(--text-dim)" }}>({info.reason})</span>
+                <strong style={{ color: "var(--text)" }}>{col}</strong> —{" "}
+                {info.method}{" "}
+                <span style={{ color: "var(--text-dim)" }}>
+                  ({info.reason})
+                </span>
               </li>
             ))}
           </ul>
@@ -400,8 +462,10 @@ function PreprocessingPlan({ plan }) {
           <h3 className="card__title">Feature scaling</h3>
           <ul className="insight-list">
             <li>
-              <strong style={{ color: "var(--text)" }}>{plan.scaling.method}</strong> —{" "}
-              {plan.scaling.reason}
+              <strong style={{ color: "var(--text)" }}>
+                {plan.scaling.method}
+              </strong>{" "}
+              — {plan.scaling.reason}
             </li>
           </ul>
         </div>
