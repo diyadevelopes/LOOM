@@ -316,15 +316,25 @@ async def dashboard_data_endpoint(
     if target_col and target_col not in df.columns:
         return {"error": "Invalid target column"}
 
-    payload = build_dashboard_payload(df, target_col, user_charts=[])
+    payload = build_dashboard_payload(df, target_col)
+
+    # ✅ IMPORTANT FIX: send dataset columns to frontend
+    if "meta" not in payload or payload["meta"] is None:
+        payload["meta"] = {}
+
+    payload["meta"]["columns"] = list(df.columns)
 
     return clean_for_json(payload)
+
+
 @app.post("/custom-chart")
 async def custom_chart_endpoint(
     file: UploadFile = File(...),
     chart_type: str = Form(...),
-    x_col: str = Form(...),
-    y_col: str = Form(None)
+    x_col: str = Form(""),
+    y_col: str = Form(""),
+    group_col: str = Form(""),
+    aggregation: str = Form("none"),
 ):
     contents = await file.read()
 
@@ -333,13 +343,27 @@ async def custom_chart_endpoint(
     except Exception:
         return {"error": "Invalid CSV file"}
 
-    if x_col not in df.columns:
+    if chart_type != "correlation" and x_col not in df.columns:
         return {"error": "Invalid X column"}
 
     if y_col and y_col not in df.columns:
         return {"error": "Invalid Y column"}
 
+    if group_col and group_col not in df.columns:
+        return {"error": "Invalid grouping column"}
+
     from src.custom_chart_engine import generate_custom_chart
 
-    panel = generate_custom_chart(df, chart_type, x_col, y_col)
+    panel = generate_custom_chart(
+        df=df,
+        chart_type=chart_type,
+        x=x_col,
+        y=y_col,
+        group_col=group_col,
+        aggregation=aggregation,
+    )
+
+    if not panel.get("data"):
+        return {"error": "Not enough valid data to generate this chart"}
+
     return clean_for_json(panel)
