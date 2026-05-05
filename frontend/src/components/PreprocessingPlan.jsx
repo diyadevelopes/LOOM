@@ -67,6 +67,32 @@ function formatImprovement(result) {
   return `${improvement}${percentage}`;
 }
 
+function getImprovementLabel(result) {
+  if (!result || result.improvement === null || result.improvement === undefined) {
+    return "Improvement";
+  }
+
+  if (result.improvement > 0) return "Improvement";
+  if (result.improvement < 0) return "Performance change";
+  return "No change";
+}
+
+function getImprovementNote(result) {
+  if (!result || result.improvement === null || result.improvement === undefined) {
+    return null;
+  }
+
+  if (result.improvement > 0) {
+    return "The preprocessing strategy improved the model score.";
+  }
+
+  if (result.improvement < 0) {
+    return "The processed dataset scored lower than the baseline. This can happen when preprocessing removes or distorts useful signal for the selected model.";
+  }
+
+  return "The preprocessing strategy produced the same score as the baseline.";
+}
+
 function PreprocessingPlan({ plan }) {
   const {
     file,
@@ -118,6 +144,7 @@ function PreprocessingPlan({ plan }) {
 
     Object.entries(plan.imputation || {}).forEach(([c, info]) => {
       const effective = c === col ? method : info.method;
+
       if (effective !== info.recommended_method) {
         next[c] = effective;
       }
@@ -204,16 +231,20 @@ function PreprocessingPlan({ plan }) {
     pipelineResult?.columns?.slice(0, 8) ||
     (previewRows[0] ? Object.keys(previewRows[0]).slice(0, 8) : []);
 
+  const improvementNote = getImprovementNote(pipelineResult);
+
   return (
     <section className="section">
       <h2>Preprocessing strategy</h2>
+
       <p style={{ marginTop: "-0.25rem", marginBottom: "1rem" }}>
-        Auto-generated steps; imputation uses skew, outliers, and missingness.
-        Override any column below — the recommended method stays visible.
+        Auto-generated steps based on missing values, skewness, outliers,
+        categorical risk, scaling need, and model requirements.
       </p>
 
       <div className="card card--accent">
         <h3 className="card__title">Execute full pipeline</h3>
+
         <p>
           Apply the preprocessing plan to the uploaded dataset, evaluate baseline
           vs processed performance, preview the transformed data, and download
@@ -285,8 +316,16 @@ function PreprocessingPlan({ plan }) {
               </span>
             </div>
 
-            <div className="metric-card metric-card--success">
-              <span className="metric-card__label">Improvement</span>
+            <div
+              className={
+                pipelineResult.improvement < 0
+                  ? "metric-card metric-card--warning"
+                  : "metric-card metric-card--success"
+              }
+            >
+              <span className="metric-card__label">
+                {getImprovementLabel(pipelineResult)}
+              </span>
               <span className="metric-card__value">
                 {formatImprovement(pipelineResult)}
               </span>
@@ -301,10 +340,26 @@ function PreprocessingPlan({ plan }) {
             </div>
           </div>
 
+          {improvementNote && (
+            <p className="text-muted" style={{ marginTop: "1rem" }}>
+              {improvementNote}
+            </p>
+          )}
+
+          {(pipelineResult.before_evaluation?.evaluation_method ||
+            pipelineResult.after_evaluation?.evaluation_method) && (
+            <p className="text-muted" style={{ marginTop: "0.5rem" }}>
+              Evaluation:{" "}
+              {pipelineResult.after_evaluation?.evaluation_method ||
+                pipelineResult.before_evaluation?.evaluation_method}
+            </p>
+          )}
+
           {previewRows.length > 0 && (
             <div className="processed-preview">
               <div className="processed-preview__head">
                 <h4>Processed data preview</h4>
+
                 {pipelineResult.columns?.length > 8 && (
                   <span>Showing first 8 columns</span>
                 )}
@@ -344,9 +399,10 @@ function PreprocessingPlan({ plan }) {
 
       <div className="card">
         <h3 className="card__title">Drop columns</h3>
-        {Object.keys(plan.drop_columns).length > 0 ? (
+
+        {Object.keys(plan.drop_columns || {}).length > 0 ? (
           <ul className="insight-list">
-            {Object.entries(plan.drop_columns).map(([col, info]) => (
+            {Object.entries(plan.drop_columns || {}).map(([col, info]) => (
               <li key={col}>
                 <strong style={{ color: "var(--text)" }}>{col}</strong> —{" "}
                 {info.reason}
@@ -440,9 +496,10 @@ function PreprocessingPlan({ plan }) {
 
       <div className="card">
         <h3 className="card__title">Categorical encoding</h3>
-        {Object.keys(plan.encoding).length > 0 ? (
+
+        {Object.keys(plan.encoding || {}).length > 0 ? (
           <ul className="insight-list">
-            {Object.entries(plan.encoding).map(([col, info]) => (
+            {Object.entries(plan.encoding || {}).map(([col, info]) => (
               <li key={col}>
                 <strong style={{ color: "var(--text)" }}>{col}</strong> —{" "}
                 {info.method}{" "}
@@ -454,6 +511,26 @@ function PreprocessingPlan({ plan }) {
           </ul>
         ) : (
           <p>No categorical encoding required.</p>
+        )}
+      </div>
+
+      <div className="card">
+        <h3 className="card__title">Skewness correction / Transformations</h3>
+
+        {Object.keys(plan.transformation || {}).length > 0 ? (
+          <ul className="insight-list">
+            {Object.entries(plan.transformation || {}).map(([col, info]) => (
+              <li key={col}>
+                <strong style={{ color: "var(--text)" }}>{col}</strong> —{" "}
+                {info.method}{" "}
+                <span style={{ color: "var(--text-dim)" }}>
+                  ({info.reason})
+                </span>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p>No skewness correction required.</p>
         )}
       </div>
 

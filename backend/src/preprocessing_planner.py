@@ -42,11 +42,10 @@ def recommend_imputation_entry(col, pct, eda_summary, df, drop_columns):
             method = "mean"
             parts.append("near-symmetric distribution — mean preserves expected value")
 
-        reason = "; ".join(parts)
         return {
             "method": method,
             "recommended_method": method,
-            "reason": reason,
+            "reason": "; ".join(parts),
             "alternatives": alternatives,
         }
 
@@ -55,10 +54,12 @@ def recommend_imputation_entry(col, pct, eda_summary, df, drop_columns):
         dom = dom_map.get(col)
         method = "most_frequent"
         parts = [f"{pct}% missing"]
+
         if dom is not None and float(dom) > 88:
             parts.append("one dominant category — mode imputation is usually safe")
         else:
             parts.append("categorical column — fill with most frequent observed value")
+
         return {
             "method": method,
             "recommended_method": method,
@@ -66,12 +67,11 @@ def recommend_imputation_entry(col, pct, eda_summary, df, drop_columns):
             "alternatives": alternatives,
         }
 
-    alternatives = _allowed_categorical_imputation()
     return {
         "method": "most_frequent",
         "recommended_method": "most_frequent",
         "reason": f"{pct}% missing; treating as categorical by default",
-        "alternatives": alternatives,
+        "alternatives": _allowed_categorical_imputation(),
     }
 
 
@@ -96,8 +96,13 @@ def _apply_imputation_override(entry, col, imputation_overrides):
     return entry
 
 
-def generate_preprocessing_plan(eda_summary, task_type, model_family, df, imputation_overrides=None):
-
+def generate_preprocessing_plan(
+    eda_summary,
+    task_type,
+    model_family,
+    df,
+    imputation_overrides=None
+):
     imputation_overrides = imputation_overrides or {}
 
     preprocessing_plan = {
@@ -109,19 +114,25 @@ def generate_preprocessing_plan(eda_summary, task_type, model_family, df, imputa
         "feature_selection": None,
         "imbalance_handling": None,
         "dimensionality_reduction": None,
-        "outlier_handling": None
+        "outlier_handling": None,
     }
 
-    n_rows = eda_summary["n_rows"]
-    n_features = eda_summary["n_features"]
+    n_rows = eda_summary.get("n_rows") or len(df)
+    n_features = eda_summary.get("n_features") or len(df.columns)
+
+    numerical_cols = eda_summary.get("numerical_columns", [])
+    high_skew_cols = eda_summary.get("high_skew_columns", [])
+    skewness = eda_summary.get("skewness", {})
+    missing_pct_map = eda_summary.get("missing_percentage", {})
+    low_variance_cols = eda_summary.get("low_variance_columns", [])
+    zero_variance_cols = eda_summary.get("zero_variance_columns", [])
 
     # =====================================================
     # DROP STRATEGY
     # =====================================================
 
     for col in df.columns:
-
-        if df[col].nunique() == n_rows:
+        if df[col].nunique(dropna=True) == n_rows:
             preprocessing_plan["drop_columns"][col] = {
                 "reason": "Column has unique value per row (ID-like feature)"
             }
@@ -131,87 +142,101 @@ def generate_preprocessing_plan(eda_summary, task_type, model_family, df, imputa
                 "reason": "Column name suggests identifier or non-generalizable feature"
             }
 
-    for col, pct in eda_summary["missing_percentage"].items():
+    for col, pct in missing_pct_map.items():
         if pct > 60:
             preprocessing_plan["drop_columns"][col] = {
                 "reason": f"High missing percentage ({pct}%) > 60%"
             }
 
-    for col in eda_summary["low_variance_columns"]:
+    for col in low_variance_cols:
         preprocessing_plan["drop_columns"][col] = {
             "reason": "Low variance feature — minimal predictive value"
+        }
+
+    for col in zero_variance_cols:
+        preprocessing_plan["drop_columns"][col] = {
+            "reason": "Zero variance feature — contains no predictive information"
         }
 
     # =====================================================
     # IMPUTATION
     # =====================================================
 
-    for col, pct in eda_summary["missing_percentage"].items():
-
+    for col, pct in missing_pct_map.items():
         if col in preprocessing_plan["drop_columns"]:
             continue
 
         if pct > 0:
             entry = recommend_imputation_entry(
-                col, float(pct), eda_summary, df, preprocessing_plan["drop_columns"]
+                col,
+                float(pct),
+                eda_summary,
+                df,
+                preprocessing_plan["drop_columns"],
             )
+
             if entry:
                 preprocessing_plan["imputation"][col] = _apply_imputation_override(
-                    entry, col, imputation_overrides
+                    entry,
+                    col,
+                    imputation_overrides,
                 )
 
     # =====================================================
     # ENCODING
     # =====================================================
 
-    for col, card in eda_summary["categorical_cardinality"].items():
-
+    for col, card in eda_summary.get("categorical_cardinality", {}).items():
         if col in preprocessing_plan["drop_columns"]:
             continue
 
         if card <= 10:
-
             if model_family == "tree_based":
                 method = "label"
-                reason = "Tree-based models handle ordinal encoding safely"
+                reason = "Tree-based models handle label encoding safely for low-cardinality categorical features"
             else:
                 method = "onehot"
-                reason = "Low cardinality feature for non-tree model"
+                reason = "Low-cardinality categorical feature — one-hot encoding avoids artificial ordering"
 
         elif card <= 50:
-
             if task_type != "unsupervised":
                 method = "target"
-                reason = "Medium cardinality — target encoding reduces dimensionality"
+                reason = "Medium-cardinality categorical feature — target encoding controls dimensionality"
             else:
                 method = "frequency"
-                reason = "Unsupervised task — target encoding not allowed"
+                reason = "Unsupervised task — target encoding is not allowed"
 
         else:
-
-            method = "target" if task_type != "unsupervised" else "drop"
-            reason = "High cardinality categorical feature"
-
-            if method == "drop":
+            if task_type != "unsupervised":
+                method = "target"
+                reason = "High-cardinality categorical feature — target encoding avoids excessive dummy columns"
+            else:
                 preprocessing_plan["drop_columns"][col] = {
-                    "reason": "High cardinality unsuitable for unsupervised learning"
+                    "reason": "High-cardinality categorical feature unsuitable for unsupervised learning"
                 }
                 continue
 
         preprocessing_plan["encoding"][col] = {
             "method": method,
-            "reason": reason
+            "reason": reason,
         }
 
     # =====================================================
-    # TRANSFORMATIONS
+    # TRANSFORMATIONS / SKEWNESS CORRECTION
     # =====================================================
 
-    for col in eda_summary["high_skew_columns"]:
+    for col in high_skew_cols:
+        if col in preprocessing_plan["drop_columns"]:
+            continue
+
+        if col not in numerical_cols:
+            continue
+
+        skew_value = skewness.get(col, None)
 
         preprocessing_plan["transformation"][col] = {
-            "method": "log_transform",
-            "reason": "High skewness detected"
+            "method": "yeo_johnson_transform",
+            "reason": f"High skewness detected (skew={skew_value}). Yeo-Johnson is safer than log because it supports zero and negative values.",
         }
 
     # =====================================================
@@ -219,17 +244,16 @@ def generate_preprocessing_plan(eda_summary, task_type, model_family, df, imputa
     # =====================================================
 
     if model_family in ["linear_model", "distance_based", "neural_network"]:
-
         method = "standard_scaler"
         reason = "Selected model family is scale-sensitive"
 
-        if eda_summary["dataset_flags"]["has_outliers"]:
+        if eda_summary.get("dataset_flags", {}).get("has_outliers"):
             method = "robust_scaler"
-            reason = "Outliers detected — using robust scaling"
+            reason = "Outliers detected — robust scaling reduces the influence of extreme values"
 
         preprocessing_plan["scaling"] = {
             "method": method,
-            "reason": reason
+            "reason": reason,
         }
 
     # =====================================================
@@ -237,11 +261,9 @@ def generate_preprocessing_plan(eda_summary, task_type, model_family, df, imputa
     # =====================================================
 
     if task_type in ["binary_classification", "multiclass_classification"]:
-
         imbalance_ratio = eda_summary.get("class_imbalance_ratio", 0)
 
         if imbalance_ratio > 0.4:
-
             if model_family == "tree_based":
                 method = "class_weight"
                 reason = f"Class imbalance ratio {imbalance_ratio} detected"
@@ -251,18 +273,17 @@ def generate_preprocessing_plan(eda_summary, task_type, model_family, df, imputa
 
             preprocessing_plan["imbalance_handling"] = {
                 "method": method,
-                "reason": reason
+                "reason": reason,
             }
 
     # =====================================================
     # FEATURE SELECTION
     # =====================================================
 
-    if eda_summary["multicollinearity_score"] > 0:
-
+    if eda_summary.get("multicollinearity_score", 0) > 0:
         preprocessing_plan["feature_selection"] = {
             "method": "remove_correlated_features",
-            "reason": "High multicollinearity detected"
+            "reason": "High multicollinearity detected",
         }
 
     # =====================================================
@@ -270,21 +291,19 @@ def generate_preprocessing_plan(eda_summary, task_type, model_family, df, imputa
     # =====================================================
 
     if n_features > 100:
-
         preprocessing_plan["dimensionality_reduction"] = {
             "method": "pca",
-            "reason": "High feature dimensionality"
+            "reason": "High feature dimensionality",
         }
 
     # =====================================================
     # OUTLIER HANDLING
     # =====================================================
 
-    if eda_summary["dataset_flags"]["has_outliers"]:
-
+    if eda_summary.get("dataset_flags", {}).get("has_outliers"):
         preprocessing_plan["outlier_handling"] = {
             "method": "iqr_capping",
-            "reason": "Outliers detected in numerical features"
+            "reason": "Outliers detected in numerical features",
         }
 
     return preprocessing_plan
