@@ -391,3 +391,113 @@ async def custom_chart_endpoint(
         return {"error": "Not enough valid data to generate this chart"}
 
     return clean_for_json(panel)
+
+
+@app.post("/chat-viz")
+async def chat_viz_endpoint(
+    file: UploadFile = File(...),
+    query: str = Form(...),
+):
+    contents = await file.read()
+    df, error = _read_csv_from_upload(contents)
+
+    if error:
+        return error
+
+    columns = df.columns.tolist()
+
+    try:
+        from src.klaus_engine import get_Klaus_response
+        action = get_Klaus_response(query, columns)
+    except Exception as e:
+        return {"error": f"Klaus engine error: {str(e)}"}
+
+    if not action:
+        return {"error": "Klaus couldn't interpret that. Try: 'Compare total sales by region'."}
+
+    cat_col = action.get("category", "")
+    val_col = action.get("value", "")
+    agg = action.get("aggregation", "sum").lower()
+    chart_type = action.get("chart_type", "bar")
+
+    if agg not in ["sum", "avg", "count"]:
+        agg = "sum"
+
+    if not cat_col or cat_col not in df.columns:
+        return {"error": f"Column '{cat_col}' not found. Available: {', '.join(columns[:10])}"}
+
+    if agg != "count" and (not val_col or val_col not in df.columns):
+        return {"error": f"Column '{val_col}' not found. Available: {', '.join(columns[:10])}"}
+
+    try:
+        if chart_type == "scatter":
+            if not val_col or val_col not in df.columns:
+                return {"error": f"Column '{val_col}' not found. Available: {', '.join(columns[:10])}"}
+
+            scatter_df = df[[cat_col, val_col]].copy()
+            scatter_df[cat_col] = pd.to_numeric(scatter_df[cat_col], errors="coerce")
+            scatter_df[val_col] = pd.to_numeric(scatter_df[val_col], errors="coerce")
+            scatter_df = scatter_df.dropna().head(200)
+
+            chart_data = [
+                {"x": round(float(row[cat_col]), 4), "y": round(float(row[val_col]), 4)}
+                for _, row in scatter_df.iterrows()
+            ]
+
+        else:
+            if agg == "count":
+                grouped = df.groupby(cat_col).size()
+            else:
+                temp = df[[cat_col]].copy()
+                temp["_val"] = pd.to_numeric(df[val_col], errors="coerce")
+
+                if agg == "avg":
+                    grouped = temp.groupby(cat_col)["_val"].mean()
+                else:
+                    grouped = temp.groupby(cat_col)["_val"].sum()
+
+            chart_data = [
+                {"name": str(k)[:40], "value": round(float(v), 4)}
+                for k, v in grouped.items()
+                if pd.notna(v)
+            ]
+
+            chart_data.sort(key=lambda x: x["value"], reverse=True)
+            chart_data = chart_data[:20]
+
+    except Exception as exc:
+        return {"error": f"Aggregation failed: {str(exc)}"}
+
+    insight = ""
+
+    if chart_data and chart_type != "scatter":
+        top = chart_data[0]
+        bottom = chart_data[-1]
+        agg_label = {"sum": "total", "avg": "average", "count": "count"}.get(agg, agg)
+        total_val = sum(x["value"] for x in chart_data)
+        share_pct = round(top["value"] / total_val * 100, 1) if total_val else 0
+
+        insight = (
+            f"**{top['name']}** leads with the highest {agg_label} "
+            f"({top['value']:,.2f}, {share_pct}% of total). "
+            f"**{bottom['name']}** is lowest at {bottom['value']:,.2f}."
+        )
+
+    elif chart_data and chart_type == "scatter":
+        insight = (
+            f"This scatter plot compares **{cat_col}** against **{val_col}** "
+            f"using {len(chart_data)} valid numeric points."
+        )
+
+    return clean_for_json({
+        "action": action,
+        "chart_data": chart_data,
+        "insight": insight,
+        "meta": {
+            "category_col": cat_col,
+            "value_col": val_col,
+            "aggregation": agg,
+            "chart_type": chart_type,
+            "n_categories": len(chart_data),
+        },
+    })

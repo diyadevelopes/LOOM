@@ -1987,3 +1987,459 @@ select option {
   font-size: 0.78rem;
   color: var(--text-dim);
 }
+
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   KLAUS — CSS additions
+   Add these rules to your main stylesheet (e.g. index.css / globals.css).
+   They follow the existing design-token conventions (--text, --text-dim, etc.)
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+/* ── Floating action button ─────────────────────────────────────────────── */
+.klaus-fab {
+  position: fixed;
+  bottom: 1.75rem;
+  right: 1.75rem;
+  z-index: 900;
+
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+
+  padding: 0.6rem 1.1rem;
+  border-radius: 999px;
+  border: 1px solid rgba(56, 189, 248, 0.35);
+  background: rgba(15, 23, 42, 0.92);
+  backdrop-filter: blur(12px);
+  color: #e2e8f0;
+  font-size: 0.82rem;
+  font-weight: 600;
+  cursor: pointer;
+  box-shadow: 0 4px 24px rgba(0, 0, 0, 0.5), 0 0 0 1px rgba(56, 189, 248, 0.15);
+  transition: transform 0.18s ease, box-shadow 0.18s ease, background 0.18s ease;
+  white-space: nowrap;
+}
+
+.klaus-fab:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(56, 189, 248, 0.35);
+  background: rgba(15, 23, 42, 0.98);
+}
+
+.klaus-fab--active {
+  background: rgba(30, 58, 138, 0.5);
+  border-color: rgba(56, 189, 248, 0.6);
+}
+
+.klaus-fab__icon { font-size: 1rem; }
+.klaus-fab__label { line-height: 1; }
+
+/* ── Slide-over panel ───────────────────────────────────────────────────── */
+.klaus-panel {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 800;
+  width: min(420px, 96vw);
+
+  transform: translateX(100%);
+  transition: transform 0.28s cubic-bezier(0.4, 0, 0.2, 1);
+
+  background: rgba(10, 18, 35, 0.97);
+  backdrop-filter: blur(20px);
+  border-left: 1px solid rgba(56, 189, 248, 0.15);
+  box-shadow: -8px 0 40px rgba(0, 0, 0, 0.5);
+
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.klaus-panel--open {
+  transform: translateX(0);
+}
+
+.klaus-panel__inner {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  overflow: hidden;
+}
+
+.klaus-panel__topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 1rem 1.25rem;
+  border-bottom: 1px solid rgba(148, 163, 184, 0.12);
+  flex-shrink: 0;
+}
+
+.klaus-panel__topbar-title {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-weight: 600;
+  font-size: 0.95rem;
+  color: var(--text, #f1f5f9);
+}
+
+.klaus-panel__body {
+  flex: 1;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding: 0;
+  scroll-behavior: smooth;
+}
+
+/* Transparent backdrop (closes panel on click outside) */
+.modal-backdrop--transparent {
+  background: rgba(0, 0, 0, 0.25);
+  z-index: 750;
+}
+
+/* ── Klaus chat shell ────────────────────────────────────────────────────── */
+.klaus-chat {
+  display: flex;
+  flex-direction: column;
+  padding: 1.25rem;
+  gap: 1rem;
+  min-height: 100%;
+}
+
+.klaus-chat__header {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.75rem;
+}
+
+.klaus-chat__avatar {
+  font-size: 1.75rem;
+  flex-shrink: 0;
+  line-height: 1;
+}
+
+.klaus-chat__name {
+  font-size: 1rem;
+  font-weight: 700;
+  color: var(--text, #f1f5f9);
+  margin: 0;
+}
+
+.klaus-chat__tagline {
+  font-size: 0.75rem;
+  color: var(--text-dim, #94a3b8);
+  margin: 0.15rem 0 0;
+}
+
+.klaus-chat__file-badge {
+  margin-left: auto;
+  font-size: 0.68rem;
+  color: rgba(125, 211, 252, 0.85);
+  background: rgba(56, 189, 248, 0.1);
+  border: 1px solid rgba(56, 189, 248, 0.2);
+  border-radius: 6px;
+  padding: 0.2rem 0.5rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 120px;
+  flex-shrink: 0;
+}
+
+/* ── Suggestions ─────────────────────────────────────────────────────────── */
+.klaus-chat__suggestions-label {
+  font-size: 0.72rem;
+  color: var(--text-dim, #94a3b8);
+  margin-bottom: 0.5rem;
+}
+
+.klaus-chat__suggestion-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.klaus-chat__suggestion-chips .btn {
+  font-size: 0.72rem;
+  padding: 0.25rem 0.6rem;
+  border-color: rgba(148, 163, 184, 0.25);
+  white-space: nowrap;
+}
+
+/* ── Input row ───────────────────────────────────────────────────────────── */
+.klaus-chat__input-row {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+}
+
+/* ── History + messages ──────────────────────────────────────────────────── */
+.klaus-chat__history {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.klaus-message {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.klaus-message__query-bubble {
+  align-self: flex-end;
+  background: rgba(30, 58, 138, 0.4);
+  border: 1px solid rgba(56, 189, 248, 0.2);
+  border-radius: 12px 12px 2px 12px;
+  padding: 0.5rem 0.75rem;
+  max-width: 90%;
+}
+
+.klaus-message__query-bubble p {
+  margin: 0.15rem 0 0;
+  font-size: 0.85rem;
+  color: var(--text, #f1f5f9);
+}
+
+.klaus-message__result {
+  align-self: flex-start;
+  width: 100%;
+}
+
+/* ── Meta row (badges) ───────────────────────────────────────────────────── */
+.klaus-meta-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  align-items: center;
+}
+
+/* ── Insight block ───────────────────────────────────────────────────────── */
+.klaus-insight {
+  margin-top: 0.75rem;
+  padding: 0.65rem 0.85rem;
+  background: rgba(56, 189, 248, 0.06);
+  border-left: 3px solid rgba(56, 189, 248, 0.5);
+  border-radius: 0 8px 8px 0;
+}
+
+.klaus-insight__label {
+  display: block;
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: rgba(56, 189, 248, 0.8);
+  margin-bottom: 0.3rem;
+}
+
+.klaus-insight__text {
+  margin: 0;
+  font-size: 0.8rem;
+  line-height: 1.55;
+  color: var(--text-dim, #94a3b8);
+}
+
+.klaus-insight__text strong {
+  color: var(--text, #f1f5f9);
+}
+
+/* ── Thinking / loading animation ───────────────────────────────────────── */
+.klaus-thinking {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.25rem 0;
+}
+
+.klaus-thinking span {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: rgba(56, 189, 248, 0.7);
+  animation: klausBounce 1s ease-in-out infinite;
+}
+
+.klaus-thinking span:nth-child(2) { animation-delay: 0.15s; }
+.klaus-thinking span:nth-child(3) { animation-delay: 0.3s; }
+
+.klaus-thinking p {
+  margin: 0;
+  font-size: 0.78rem;
+  color: var(--text-dim, #94a3b8);
+}
+
+@keyframes klausBounce {
+  0%, 80%, 100% { transform: translateY(0); opacity: 0.5; }
+  40%            { transform: translateY(-5px); opacity: 1; }
+}
+
+/* ── Responsive: on small screens panel is full-width ────────────────────── */
+@media (max-width: 480px) {
+  .klaus-panel {
+    width: 100vw;
+    border-left: none;
+  }
+
+  .klaus-fab__label {
+    display: none;
+  }
+
+  .klaus-fab {
+    padding: 0.65rem;
+  }
+}
+/* =========================================================
+   LOOM SAAS BRANDING UPGRADE
+   Paste at the very END of index.css
+========================================================= */
+
+/* Brand logo in navbar */
+.site-nav__brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55rem;
+  font-size: 1.2rem;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+  color: #f8fafc;
+}
+
+.site-nav__brand::before {
+  content: "";
+  width: 1.85rem;
+  height: 1.85rem;
+  border-radius: 0.65rem;
+  background:
+    radial-gradient(circle at 30% 25%, rgba(255, 255, 255, 0.9), transparent 18%),
+    linear-gradient(135deg, #22d3ee 0%, #0284c7 50%, #1e3a8a 100%);
+  box-shadow:
+    0 0 24px rgba(56, 189, 248, 0.45),
+    inset 0 1px 0 rgba(255, 255, 255, 0.28);
+}
+
+.site-nav__brand:hover {
+  color: #ffffff;
+}
+
+/* Hero brand polish */
+.home-hero {
+  position: relative;
+  max-width: 780px;
+  padding-top: 0.75rem;
+}
+
+.home-hero::before {
+  content: "";
+  position: absolute;
+  top: -1rem;
+  left: -1.25rem;
+  width: 5.5rem;
+  height: 5.5rem;
+  border-radius: 2rem;
+  background: radial-gradient(circle, rgba(56, 189, 248, 0.22), transparent 68%);
+  filter: blur(2px);
+  z-index: -1;
+}
+
+.home-hero__eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.35rem 0.65rem;
+  border-radius: 999px;
+  background: rgba(56, 189, 248, 0.1);
+  border: 1px solid rgba(56, 189, 248, 0.22);
+  color: #7dd3fc;
+  letter-spacing: 0.14em;
+}
+
+.home-hero__eyebrow::before {
+  content: "";
+  width: 0.45rem;
+  height: 0.45rem;
+  border-radius: 999px;
+  background: #38bdf8;
+  box-shadow: 0 0 14px rgba(56, 189, 248, 0.85);
+}
+
+.home-hero__title {
+  font-size: clamp(3rem, 8vw, 5.25rem);
+  font-weight: 900;
+  letter-spacing: -0.07em;
+  background: linear-gradient(135deg, #ffffff 0%, #bae6fd 45%, #38bdf8 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.home-hero__lead strong {
+  display: inline-block;
+  margin-bottom: 0.35rem;
+  color: #e0f2fe;
+  font-weight: 700;
+}
+
+/* More premium home cards */
+.home-card {
+  position: relative;
+  overflow: hidden;
+}
+
+.home-card::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(circle at top right, rgba(56, 189, 248, 0.12), transparent 42%);
+  opacity: 0;
+  transition: opacity 0.18s ease;
+  pointer-events: none;
+}
+
+.home-card:hover::before {
+  opacity: 1;
+}
+
+.home-card__title {
+  color: #f8fafc;
+}
+
+.home-card__text {
+  color: #9db7d5;
+}
+
+/* Better primary CTA */
+.home-hero__actions .btn--primary {
+  border-radius: 999px;
+  padding-inline: 1.35rem;
+  background: linear-gradient(135deg, #22d3ee, #0284c7);
+  box-shadow:
+    0 16px 34px rgba(2, 132, 199, 0.35),
+    0 0 0 1px rgba(125, 211, 252, 0.25);
+}
+
+.home-hero__actions .btn--ghost {
+  border-radius: 999px;
+}
+
+/* Klaus as branded assistant */
+.klaus-fab {
+  background:
+    linear-gradient(135deg, rgba(15, 23, 42, 0.96), rgba(8, 47, 73, 0.92));
+  border-color: rgba(125, 211, 252, 0.35);
+  box-shadow:
+    0 14px 34px rgba(0, 0, 0, 0.48),
+    0 0 30px rgba(56, 189, 248, 0.18);
+}
+
+.klaus-fab__label {
+  font-weight: 800;
+}
+
+.klaus-panel {
+  background:
+    radial-gradient(circle at top left, rgba(56, 189, 248, 0.13), transparent 35%),
+    rgba(8, 13, 28, 0.98);
+}
